@@ -242,7 +242,7 @@ function ChapterExamInner() {
         <ArrowLeft className="h-4 w-4" /> Back to chapters
       </Link>
 
-      <div className="glass-strong sticky top-[4.75rem] z-30 rounded-2xl p-4 sm:top-24 sm:rounded-3xl sm:p-6">
+      <div className="sticky top-[4.75rem] z-30 rounded-2xl border border-[var(--border)] bg-[var(--popover)] p-4 shadow-xl sm:top-24 sm:rounded-3xl sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">

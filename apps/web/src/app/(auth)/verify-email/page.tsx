@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { resendVerificationEmail } from "@/lib/auth-client";
+import { useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -15,6 +16,7 @@ type VerifyStatus = "loading" | "success" | "error";
 function VerifyEmailContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const token = searchParams.get("token");
   const hasAttempted = useRef(false);
 
@@ -45,6 +47,8 @@ function VerifyEmailContent() {
         const data = (await res.json().catch(() => null)) as { status?: boolean } | null;
         if (data?.status) {
           setStatus("success");
+          void queryClient.invalidateQueries({ queryKey: ["email-verified-check"] });
+          void queryClient.invalidateQueries({ queryKey: ["profile"] });
           router.refresh();
         } else {
           setStatus("error");
@@ -57,7 +61,7 @@ function VerifyEmailContent() {
     };
 
     void verify();
-  }, [token, router]);
+  }, [token, router, queryClient]);
 
   const handleResend = async (e: FormEvent) => {
     e.preventDefault();

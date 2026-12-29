@@ -93,10 +93,6 @@ export default function LoginPage() {
           </Button>
         </form>
 
-        <div className="mt-5 rounded-xl border border-white/10 bg-white/5 p-3 text-xs text-muted-foreground">
-          Demo account: <code>demo@meritquest.dev</code> / <code>MeritQuest123!</code>
-        </div>
-
         <p className="mt-5 text-center text-sm text-muted-foreground">
           New to MeritQuest?{" "}
           <Link href="/register" className="text-[var(--brand-cyan)] hover:underline">

@@ -1,7 +1,9 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { apiFetch } from "@/lib/api";
 import { resendVerificationEmail, useSession } from "@/lib/auth-client";
+import { useQuery } from "@tanstack/react-query";
 import { Loader2, MailWarning } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -13,6 +15,18 @@ export function VerificationBanner() {
   const [resending, setResending] = useState(false);
   const [cooldown, setCooldown] = useState(0);
 
+  const needsVerificationCheck = Boolean(
+    session?.user && !session.user.emailVerified && !pathname?.startsWith("/verify-email"),
+  );
+
+  const { data: freshSession, isLoading } = useQuery({
+    queryKey: ["email-verified-check", session?.user?.id],
+    queryFn: () => apiFetch<{ user?: { emailVerified?: boolean } | null }>("/api/auth/session"),
+    enabled: needsVerificationCheck,
+    refetchOnWindowFocus: true,
+    staleTime: 0,
+  });
+
   useEffect(() => {
     if (cooldown <= 0) return;
     const timer = setInterval(() => {
@@ -21,7 +35,7 @@ export function VerificationBanner() {
     return () => clearInterval(timer);
   }, [cooldown]);
 
-  if (!session?.user || session.user.emailVerified || pathname?.startsWith("/verify-email")) {
+  if (!needsVerificationCheck || isLoading || !session?.user || freshSession?.user?.emailVerified) {
     return null;
   }
 
