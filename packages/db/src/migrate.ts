@@ -1,12 +1,6 @@
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import dotenv from "dotenv";
+import "./env";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { client, db } from "./index";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-dotenv.config({ path: path.resolve(__dirname, "../../../.env") });
-dotenv.config();
 
 async function runMigrations() {
   console.log("Running Drizzle migrations...");

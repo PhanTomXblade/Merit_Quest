@@ -1,8 +1,8 @@
+import "./env";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import bcrypt from "bcryptjs";
-import dotenv from "dotenv";
 import { eq } from "drizzle-orm";
 import {
   account,
@@ -20,8 +20,6 @@ import {
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-dotenv.config({ path: path.resolve(__dirname, "../../../.env") });
-dotenv.config();
 const DATA_DIR = path.resolve(__dirname, "../data");
 
 interface RawQuestion {

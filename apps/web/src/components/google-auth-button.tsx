@@ -20,7 +20,7 @@ export function GoogleAuthButton({ onError, disabled }: GoogleAuthButtonProps) {
     try {
       const res = await signIn.social({
         provider: "google",
-        callbackURL: "/dashboard",
+        callbackURL: `${window.location.origin}/dashboard`,
       });
 
       if (res?.error) {
