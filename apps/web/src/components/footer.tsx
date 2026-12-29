@@ -17,21 +17,27 @@ export function Footer() {
 
           <div>
             <h3 className="text-sm font-semibold">Explore</h3>
-            <ul className="mt-3 space-y-2 text-sm">
+            <ul className="mt-3 space-y-0.5 text-sm md:space-y-2">
               <li>
-                <Link href="/about" className="text-muted-foreground hover:text-foreground">
+                <Link
+                  href="/about"
+                  className="inline-flex min-h-10 items-center text-muted-foreground hover:text-foreground md:min-h-0"
+                >
                   About Us
                 </Link>
               </li>
               <li>
-                <Link href="/contact" className="text-muted-foreground hover:text-foreground">
+                <Link
+                  href="/contact"
+                  className="inline-flex min-h-10 items-center text-muted-foreground hover:text-foreground md:min-h-0"
+                >
                   Contact Us
                 </Link>
               </li>
               <li>
                 <Link
                   href="/privacy-policy"
-                  className="text-muted-foreground hover:text-foreground"
+                  className="inline-flex min-h-10 items-center text-muted-foreground hover:text-foreground md:min-h-0"
                 >
                   Privacy Policy
                 </Link>
@@ -41,11 +47,11 @@ export function Footer() {
 
           <div>
             <h3 className="text-sm font-semibold">Contact</h3>
-            <ul className="mt-3 space-y-2 text-sm">
+            <ul className="mt-3 space-y-0.5 text-sm md:space-y-2">
               <li>
                 <a
                   href="mailto:meritquest002@gmail.com"
-                  className="break-all text-muted-foreground hover:text-foreground"
+                  className="inline-flex min-h-10 items-center break-all text-muted-foreground hover:text-foreground md:min-h-0"
                 >
                   meritquest002@gmail.com
                 </a>

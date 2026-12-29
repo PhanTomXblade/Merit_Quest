@@ -9,9 +9,38 @@ interface CacheEntry {
 
 const memoryStore = new Map<string, CacheEntry>();
 
+const REDIS_COOLDOWN_MS = 30_000;
+const MAX_MEMORY_ENTRIES = 1_000;
+
+const RATE_LIMIT_LUA = `
+  local current = redis.call("INCR", KEYS[1])
+  if current == 1 then
+    redis.call("EXPIRE", KEYS[1], ARGV[1])
+  end
+  return current
+`;
+
 let ioRedisClient: IORedis | null = null;
 let upstashClient: UpstashRedis | null = null;
-let ioRedisDisabled = false;
+let ioRedisRetryAfter = 0;
+
+function memorySet(key: string, value: string, expiresAt: number | null): void {
+  if (!memoryStore.has(key) && memoryStore.size >= MAX_MEMORY_ENTRIES) {
+    const now = Date.now();
+    for (const [k, entry] of memoryStore.entries()) {
+      if (entry.expiresAt && entry.expiresAt < now) {
+        memoryStore.delete(k);
+      }
+    }
+    if (memoryStore.size >= MAX_MEMORY_ENTRIES) {
+      const oldestKey = memoryStore.keys().next().value;
+      if (oldestKey !== undefined) {
+        memoryStore.delete(oldestKey);
+      }
+    }
+  }
+  memoryStore.set(key, { value, expiresAt });
+}
 
 function getUpstash(): UpstashRedis | null {
   if (upstashClient) return upstashClient;
@@ -25,7 +54,10 @@ function getUpstash(): UpstashRedis | null {
 }
 
 function getIORedis(): IORedis | null {
-  if (ioRedisDisabled) return null;
+  if (Date.now() < ioRedisRetryAfter) return null;
+  if (ioRedisClient && (ioRedisClient.status === "end" || ioRedisClient.status === "close")) {
+    ioRedisClient = null;
+  }
   if (ioRedisClient) return ioRedisClient;
   const url = process.env.REDIS_URL;
   if (!url) return null;
@@ -33,13 +65,28 @@ function getIORedis(): IORedis | null {
   const client = new IORedis(url, {
     lazyConnect: true,
     maxRetriesPerRequest: 1,
+    connectTimeout: 3_000,
+    commandTimeout: 3_000,
     enableOfflineQueue: false,
     retryStrategy: () => null,
   });
 
   client.on("error", (err) => {
-    logger.warn({ err: err.message }, "Redis unavailable, falling back to in-memory cache");
-    ioRedisDisabled = true;
+    if (Date.now() >= ioRedisRetryAfter) {
+      logger.warn(
+        { err: err.message },
+        "Redis unavailable, falling back to in-memory cache (will retry after cooldown)",
+      );
+    }
+    ioRedisRetryAfter = Date.now() + REDIS_COOLDOWN_MS;
+    client.disconnect();
+    if (ioRedisClient === client) {
+      ioRedisClient = null;
+    }
+  });
+
+  client.on("ready", () => {
+    ioRedisRetryAfter = 0;
   });
 
   ioRedisClient = client;
@@ -92,10 +139,7 @@ export async function cacheSet(key: string, value: unknown, ttlSeconds: number):
     // fallback to memory store
   }
 
-  memoryStore.set(key, {
-    value: serialized,
-    expiresAt: Date.now() + ttlSeconds * 1000,
-  });
+  memorySet(key, serialized, Date.now() + ttlSeconds * 1000);
 }
 
 export async function cacheDel(key: string): Promise<void> {
@@ -132,8 +176,7 @@ export async function checkRateLimit(
     const io = getIORedis();
     if (io) {
       if (io.status === "wait") await io.connect();
-      const count = await io.incr(fullKey);
-      if (count === 1) await io.expire(fullKey, windowSeconds);
+      const count = Number(await io.eval(RATE_LIMIT_LUA, 1, fullKey, String(windowSeconds)));
       return { allowed: count <= limit, remaining: Math.max(0, limit - count) };
     }
   } catch {
@@ -143,17 +186,11 @@ export async function checkRateLimit(
   const now = Date.now();
   const existing = memoryStore.get(fullKey);
   if (!existing || (existing.expiresAt && existing.expiresAt < now)) {
-    memoryStore.set(fullKey, {
-      value: "1",
-      expiresAt: now + windowSeconds * 1000,
-    });
+    memorySet(fullKey, "1", now + windowSeconds * 1000);
     return { allowed: true, remaining: limit - 1 };
   }
 
   const next = Number(existing.value) + 1;
-  memoryStore.set(fullKey, {
-    value: String(next),
-    expiresAt: existing.expiresAt,
-  });
+  memorySet(fullKey, String(next), existing.expiresAt);
   return { allowed: next <= limit, remaining: Math.max(0, limit - next) };
 }

@@ -3,6 +3,13 @@
 import { BookmarkButton } from "@/components/bookmark-button";
 import { apiFetch } from "@/lib/api";
 import { useSession } from "@/lib/auth-client";
+import {
+  chapterDraftKey,
+  clearChapterDraft,
+  createIdempotencyKey,
+  loadChapterDraft,
+  saveChapterDraft,
+} from "@/lib/exam-draft";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ArrowLeft, CheckCircle2, Clock, Loader2, Lock } from "lucide-react";
 import Link from "next/link";
@@ -48,6 +55,11 @@ function ChapterExamInner() {
   const [seconds, setSeconds] = useState(0);
   const [perQ, setPerQ] = useState<Record<number, number>>({});
   const lastAnswerSecRef = useRef(0);
+  const idempotencyKeyRef = useRef<string>(createIdempotencyKey());
+  const draftRestoredRef = useRef(false);
+  const draftKey = session?.user
+    ? chapterDraftKey(session.user.id, params.subject, params.chapter, examMode)
+    : null;
 
   useEffect(() => {
     if (!isPending && !session?.user) {
@@ -63,12 +75,60 @@ function ChapterExamInner() {
   });
 
   useEffect(() => {
+    if (!draftKey || !data || draftRestoredRef.current) return;
+    draftRestoredRef.current = true;
+    const saved = loadChapterDraft(draftKey);
+    if (!saved) return;
+
+    setAnswers(saved.answers);
+    setSeconds(saved.seconds);
+    setPerQ(saved.perQ);
+    lastAnswerSecRef.current = saved.seconds;
+    idempotencyKeyRef.current = saved.idempotencyKey;
+    if (Object.keys(saved.answers).length > 0 || saved.seconds > 0) {
+      toast.info("Restored your saved exam progress.");
+    }
+  }, [draftKey, data]);
+
+  useEffect(() => {
     if (!data) return;
     const t = setInterval(() => {
       setSeconds((s) => s + 1);
     }, 1000);
     return () => clearInterval(t);
   }, [data]);
+
+  useEffect(() => {
+    if (!draftKey || !data || !draftRestoredRef.current) return;
+    saveChapterDraft(draftKey, {
+      answers,
+      seconds,
+      perQ,
+      idempotencyKey: idempotencyKeyRef.current,
+      updatedAt: Date.now(),
+    });
+  }, [draftKey, data, answers, perQ, seconds]);
+
+  useEffect(() => {
+    if (!draftKey || !data) return;
+    const persistDraft = () => {
+      if (!draftRestoredRef.current) return;
+      saveChapterDraft(draftKey, {
+        answers,
+        seconds,
+        perQ,
+        idempotencyKey: idempotencyKeyRef.current,
+        updatedAt: Date.now(),
+      });
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        persistDraft();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, [draftKey, data, answers, perQ, seconds]);
 
   const handleSelectOption = (qIndex: number, optionKey: string) => {
     if (answers[qIndex] !== undefined) return;
@@ -90,7 +150,9 @@ function ChapterExamInner() {
       if (!data) throw new Error("No exam data");
       return apiFetch<{ attempt: { id: string } }>("/api/exams/submit", {
         method: "POST",
+        headers: { "Idempotency-Key": idempotencyKeyRef.current },
         body: JSON.stringify({
+          idempotencyKey: idempotencyKeyRef.current,
           mode: examMode,
           subjectSlug: data.subject.slug,
           subjectName: data.subject.name,
@@ -112,6 +174,9 @@ function ChapterExamInner() {
       });
     },
     onSuccess: (res) => {
+      if (draftKey) {
+        clearChapterDraft(draftKey);
+      }
       toast.success("Exam submitted!");
       router.push(`/result/${res.attempt.id}`);
     },
@@ -119,6 +184,25 @@ function ChapterExamInner() {
       toast.error(err instanceof Error ? err.message : "Failed to submit exam");
     },
   });
+
+  useEffect(() => {
+    if (Object.keys(answers).length === 0 || submitMutation.isPending) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (draftKey && draftRestoredRef.current) {
+        saveChapterDraft(draftKey, {
+          answers,
+          seconds,
+          perQ,
+          idempotencyKey: idempotencyKeyRef.current,
+          updatedAt: Date.now(),
+        });
+      }
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [answers, perQ, seconds, draftKey, submitMutation.isPending]);
 
   if (isPending || isLoading || !session?.user) {
     return (
@@ -158,10 +242,10 @@ function ChapterExamInner() {
         <ArrowLeft className="h-4 w-4" /> Back to chapters
       </Link>
 
-      <div className="glass-strong sticky top-24 z-30 rounded-3xl p-5 sm:p-6">
+      <div className="glass-strong sticky top-[4.75rem] z-30 rounded-2xl p-4 sm:top-24 sm:rounded-3xl sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <span>{subject.name}</span>
               {examMode !== "chapter" && (
                 <span className="rounded-full bg-[var(--brand-cyan)]/20 px-2.5 py-0.5 text-[11px] font-medium text-[var(--brand-cyan)]">
@@ -169,9 +253,12 @@ function ChapterExamInner() {
                 </span>
               )}
             </div>
-            <h1 className="text-xl font-bold sm:text-2xl">{chapter.title}</h1>
+            <h1 className="break-words text-lg font-bold sm:text-2xl">{chapter.title}</h1>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="hidden sm:inline-flex items-center rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300">
+              Auto-saved
+            </span>
             <div className="glass inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm">
               <Clock className="h-4 w-4 text-[var(--brand-cyan)]" /> {mm}:{ss}
             </div>
@@ -179,7 +266,7 @@ function ChapterExamInner() {
               type="button"
               disabled={submitMutation.isPending}
               onClick={() => submitMutation.mutate()}
-              className="inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium btn-gradient btn-gradient-hover cursor-pointer disabled:opacity-50"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium btn-gradient btn-gradient-hover cursor-pointer disabled:opacity-50 sm:min-h-0"
             >
               {submitMutation.isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -215,7 +302,7 @@ function ChapterExamInner() {
               key={item.id}
               type="button"
               onClick={() => scrollToQuestion(i)}
-              className={`h-8 w-8 shrink-0 rounded-lg text-xs font-medium transition cursor-pointer ${
+              className={`h-9 w-9 shrink-0 rounded-lg text-xs font-medium transition cursor-pointer sm:h-8 sm:w-8 ${
                 answers[i] !== undefined
                   ? "border border-[var(--brand-cyan)]/40 bg-[var(--brand-cyan)]/30 text-white"
                   : "bg-white/5 text-muted-foreground hover:bg-white/10"
@@ -237,31 +324,35 @@ function ChapterExamInner() {
             <div
               key={q.id}
               id={`question-${qIndex}`}
-              className="glass scroll-mt-64 rounded-2xl p-6"
+              className="glass scroll-mt-56 rounded-2xl p-4 sm:scroll-mt-64 sm:p-6"
             >
-              <div className="flex items-start gap-3">
-                <span className="mt-0.5 inline-flex shrink-0 items-center rounded-lg bg-white/10 px-2.5 py-1 text-xs font-semibold text-[var(--brand-cyan)]">
-                  Q{qIndex + 1}
-                </span>
-                <div className="flex-1 text-base font-medium leading-relaxed sm:text-lg">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+                <div className="flex items-center justify-between gap-2 sm:contents">
+                  <span className="inline-flex shrink-0 items-center rounded-lg bg-white/10 px-2.5 py-1 text-xs font-semibold text-[var(--brand-cyan)] sm:mt-0.5">
+                    Q{qIndex + 1}
+                  </span>
+                  <div className="flex items-center gap-2 sm:order-3">
+                    {isLocked && (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--brand-cyan)]/15 px-2.5 py-1 text-xs font-medium text-[var(--brand-cyan)]">
+                        <Lock className="h-3 w-3" /> Locked
+                      </span>
+                    )}
+                    <BookmarkButton
+                      question={{
+                        subjectSlug: subject.slug,
+                        subjectName: subject.name,
+                        chapterTitle: chapter.title,
+                        text: q.text,
+                        options: q.options,
+                        correctOption: q.correctOption,
+                        explanation: q.explanation,
+                      }}
+                    />
+                  </div>
+                </div>
+                <div className="min-w-0 flex-1 break-words text-base font-medium leading-relaxed sm:order-2 sm:text-lg">
                   {q.text}
                 </div>
-                {isLocked && (
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--brand-cyan)]/15 px-2.5 py-1 text-xs font-medium text-[var(--brand-cyan)]">
-                    <Lock className="h-3 w-3" /> Locked
-                  </span>
-                )}
-                <BookmarkButton
-                  question={{
-                    subjectSlug: subject.slug,
-                    subjectName: subject.name,
-                    chapterTitle: chapter.title,
-                    text: q.text,
-                    options: q.options,
-                    correctOption: q.correctOption,
-                    explanation: q.explanation,
-                  }}
-                />
               </div>
               <div className="mt-5 grid gap-2.5">
                 {optionKeys.map((k) => {
@@ -287,7 +378,7 @@ function ChapterExamInner() {
                       >
                         {k.toUpperCase()}
                       </span>
-                      <span className="leading-relaxed">{q.options[k]}</span>
+                      <span className="min-w-0 break-words leading-relaxed">{q.options[k]}</span>
                     </button>
                   );
                 })}

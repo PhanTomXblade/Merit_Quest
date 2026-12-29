@@ -50,6 +50,7 @@ export default function RandomExamPage() {
   const totalSeconds = useExamStore((s) => s.totalSeconds);
   const negativeMarkPerWrong = useExamStore((s) => s.negativeMarkPerWrong);
   const questionTimes = useExamStore((s) => s.questionTimes);
+  const idempotencyKey = useExamStore((s) => s.idempotencyKey);
   const startExam = useExamStore((s) => s.startExam);
   const setAnswer = useExamStore((s) => s.setAnswer);
   const tickSecond = useExamStore((s) => s.tickSecond);
@@ -136,7 +137,9 @@ export default function RandomExamPage() {
     mutationFn: async (durationSec: number) => {
       return apiFetch<{ attempt: { id: string } }>("/api/exams/submit", {
         method: "POST",
+        headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined,
         body: JSON.stringify({
+          idempotencyKey: idempotencyKey ?? undefined,
           mode: "random",
           subjectSlug: "random",
           subjectName: "Random Exam",
@@ -193,6 +196,16 @@ export default function RandomExamPage() {
     return () => clearInterval(t);
   }, [phase, tickSecond, totalSeconds, handleExamSubmit]);
 
+  useEffect(() => {
+    if (phase !== "exam" || submitMutation.isPending) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [phase, submitMutation.isPending]);
+
   if (isPending || loadingSubjects || !session?.user) {
     return (
       <div className="grid min-h-[40vh] place-items-center">
@@ -241,18 +254,21 @@ export default function RandomExamPage() {
           <ArrowLeft className="h-4 w-4" /> Exit Exam
         </button>
 
-        <div className="glass-strong sticky top-24 z-30 rounded-3xl p-5 sm:p-6">
+        <div className="glass-strong sticky top-[4.75rem] z-30 rounded-2xl p-4 sm:top-24 sm:rounded-3xl sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
+            <div className="min-w-0 flex-1">
               <div className="text-xs text-muted-foreground">
                 Random Exam ·{" "}
                 {negativeMarkPerWrong > 0
                   ? `-${negativeMarkPerWrong} per wrong answer`
                   : "No negative marking"}
               </div>
-              <h1 className="text-xl font-bold sm:text-2xl">Random Exam</h1>
+              <h1 className="break-words text-lg font-bold sm:text-2xl">Random Exam</h1>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="hidden sm:inline-flex items-center rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300">
+                Auto-saved
+              </span>
               <div
                 className={`glass inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm ${
                   lowTime ? "text-rose-300" : ""
@@ -267,7 +283,7 @@ export default function RandomExamPage() {
                 type="button"
                 disabled={submitMutation.isPending}
                 onClick={() => handleExamSubmit(totalSeconds - secondsLeft)}
-                className="inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium btn-gradient btn-gradient-hover cursor-pointer disabled:opacity-50"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium btn-gradient btn-gradient-hover cursor-pointer disabled:opacity-50 sm:min-h-0"
               >
                 {submitMutation.isPending ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -310,7 +326,7 @@ export default function RandomExamPage() {
                 key={item.id}
                 type="button"
                 onClick={() => scrollToQuestion(i)}
-                className={`h-8 w-8 shrink-0 rounded-lg text-xs font-medium transition cursor-pointer ${
+                className={`h-9 w-9 shrink-0 rounded-lg text-xs font-medium transition cursor-pointer sm:h-8 sm:w-8 ${
                   answers[i] !== undefined
                     ? "border border-[var(--brand-cyan)]/40 bg-[var(--brand-cyan)]/30 text-white"
                     : "bg-white/5 text-muted-foreground hover:bg-white/10"
@@ -332,34 +348,38 @@ export default function RandomExamPage() {
               <div
                 key={q.id}
                 id={`random-question-${qIndex}`}
-                className="glass scroll-mt-72 rounded-2xl p-6"
+                className="glass scroll-mt-60 rounded-2xl p-4 sm:scroll-mt-72 sm:p-6"
               >
                 <div className="mb-2 text-xs text-muted-foreground">
                   {q.subjectName} · {q.chapterTitle}
                 </div>
-                <div className="flex items-start gap-3">
-                  <span className="mt-0.5 inline-flex shrink-0 items-center rounded-lg bg-white/10 px-2.5 py-1 text-xs font-semibold text-[var(--brand-cyan)]">
-                    Q{qIndex + 1}
-                  </span>
-                  <div className="flex-1 text-base font-medium leading-relaxed sm:text-lg">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+                  <div className="flex items-center justify-between gap-2 sm:contents">
+                    <span className="inline-flex shrink-0 items-center rounded-lg bg-white/10 px-2.5 py-1 text-xs font-semibold text-[var(--brand-cyan)] sm:mt-0.5">
+                      Q{qIndex + 1}
+                    </span>
+                    <div className="flex items-center gap-2 sm:order-3">
+                      {isLocked && (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--brand-cyan)]/15 px-2.5 py-1 text-xs font-medium text-[var(--brand-cyan)]">
+                          <Lock className="h-3 w-3" /> Locked
+                        </span>
+                      )}
+                      <BookmarkButton
+                        question={{
+                          subjectSlug: q.subjectSlug,
+                          subjectName: q.subjectName,
+                          chapterTitle: q.chapterTitle,
+                          text: q.text,
+                          options: q.options,
+                          correctOption: q.correctOption,
+                          explanation: q.explanation,
+                        }}
+                      />
+                    </div>
+                  </div>
+                  <div className="min-w-0 flex-1 break-words text-base font-medium leading-relaxed sm:order-2 sm:text-lg">
                     {q.text}
                   </div>
-                  {isLocked && (
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--brand-cyan)]/15 px-2.5 py-1 text-xs font-medium text-[var(--brand-cyan)]">
-                      <Lock className="h-3 w-3" /> Locked
-                    </span>
-                  )}
-                  <BookmarkButton
-                    question={{
-                      subjectSlug: q.subjectSlug,
-                      subjectName: q.subjectName,
-                      chapterTitle: q.chapterTitle,
-                      text: q.text,
-                      options: q.options,
-                      correctOption: q.correctOption,
-                      explanation: q.explanation,
-                    }}
-                  />
                 </div>
                 <div className="mt-5 grid gap-2.5">
                   {optionKeys.map((k) => {
@@ -385,7 +405,7 @@ export default function RandomExamPage() {
                         >
                           {k.toUpperCase()}
                         </span>
-                        <span className="leading-relaxed">{q.options[k]}</span>
+                        <span className="min-w-0 break-words leading-relaxed">{q.options[k]}</span>
                       </button>
                     );
                   })}
@@ -450,7 +470,7 @@ export default function RandomExamPage() {
                 setSelectedSubjects(next);
               }
             }}
-            className="rounded-lg px-3 py-1.5 text-xs glass hover:bg-white/10 cursor-pointer"
+            className="min-h-11 rounded-lg px-3 py-1.5 text-xs glass hover:bg-white/10 cursor-pointer sm:min-h-0"
           >
             {allSubjectsOn ? "Clear all" : "Select all subjects"}
           </button>
@@ -527,7 +547,7 @@ export default function RandomExamPage() {
                           onClick={() =>
                             setSelectedChapters((prev) => ({ ...prev, [c.id]: !prev[c.id] }))
                           }
-                          className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm transition cursor-pointer ${
+                          className={`flex min-h-11 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm transition cursor-pointer sm:min-h-0 ${
                             on
                               ? "border-[var(--brand-cyan)] bg-white/10"
                               : "border-white/10 bg-white/5 hover:bg-white/10"
@@ -557,7 +577,7 @@ export default function RandomExamPage() {
                 key={n}
                 type="button"
                 onClick={() => setCountInput(String(n))}
-                className={`rounded-xl px-4 py-2 text-sm transition cursor-pointer ${
+                className={`min-h-11 rounded-xl px-4 py-2 text-sm transition cursor-pointer sm:min-h-0 ${
                   effectiveCount === n ? "btn-gradient" : "glass hover:bg-white/10"
                 }`}
               >
@@ -590,7 +610,7 @@ export default function RandomExamPage() {
                 key={n}
                 type="button"
                 onClick={() => setMinutesInput(String(n))}
-                className={`rounded-xl px-4 py-2 text-sm transition cursor-pointer ${
+                className={`min-h-11 rounded-xl px-4 py-2 text-sm transition cursor-pointer sm:min-h-0 ${
                   effectiveMinutes === n ? "btn-gradient" : "glass hover:bg-white/10"
                 }`}
               >
@@ -623,7 +643,7 @@ export default function RandomExamPage() {
                 key={p.value}
                 type="button"
                 onClick={() => setPenaltyInput(String(p.value))}
-                className={`rounded-xl px-3.5 py-2 text-sm transition cursor-pointer ${
+                className={`min-h-11 rounded-xl px-3.5 py-2 text-sm transition cursor-pointer sm:min-h-0 ${
                   effectivePenalty === p.value ? "btn-gradient" : "glass hover:bg-white/10"
                 }`}
               >
@@ -665,7 +685,7 @@ export default function RandomExamPage() {
           type="button"
           disabled={activeSubjectSlugs.length === 0 || startMutation.isPending}
           onClick={() => startMutation.mutate()}
-          className="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 btn-gradient btn-gradient-hover disabled:opacity-50 cursor-pointer"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl px-5 py-2.5 btn-gradient btn-gradient-hover disabled:opacity-50 cursor-pointer sm:w-auto"
         >
           {startMutation.isPending ? (
             <Loader2 className="h-4 w-4 animate-spin" />

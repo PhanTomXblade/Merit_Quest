@@ -1,7 +1,8 @@
 import { Footer } from "@/components/footer";
 import { Navbar } from "@/components/navbar";
 import { Providers } from "@/components/providers";
-import type { Metadata } from "next";
+import { VerificationBanner } from "@/components/verification-banner";
+import type { Metadata, Viewport } from "next";
 import { Inter, Noto_Sans_Bengali, Space_Grotesk } from "next/font/google";
 import type { ReactNode } from "react";
 import "./globals.css";
@@ -30,6 +31,11 @@ export const metadata: Metadata = {
     "Practice MCQs, take live exams, ask AI Tutor, revise study notes, and climb the leaderboard.",
 };
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+};
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
@@ -40,7 +46,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="antialiased">
         <Providers>
           <Navbar />
-          <main className="page-enter mx-auto min-h-[75vh] max-w-7xl px-4 py-8 sm:px-6">
+          <VerificationBanner />
+          <main className="page-enter mx-auto min-h-[75vh] max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
             {children}
           </main>
           <Footer />

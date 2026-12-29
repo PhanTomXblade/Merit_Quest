@@ -40,7 +40,7 @@ export default function LeaderboardPage() {
   const axisColor = isLight ? "rgba(30,30,50,0.6)" : "rgba(255,255,255,0.5)";
   const gridColor = isLight ? "rgba(30,30,50,0.12)" : "rgba(255,255,255,0.08)";
   const refLineColor = isLight ? "rgba(30,30,50,0.35)" : "rgba(255,255,255,0.25)";
-  const tooltipBg = isLight ? "rgba(255,255,255,0.98)" : "rgba(15,18,30,0.95)";
+  const tooltipBg = isLight ? "rgba(255,255,255,0.98)" : "rgba(12,19,19,0.96)";
   const tooltipColor = isLight ? "#1a1a2e" : "#fff";
 
   const { data, isLoading } = useQuery({
@@ -86,12 +86,12 @@ export default function LeaderboardPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold">Leaderboard</h1>
+        <h1 className="text-2xl font-bold sm:text-3xl">Leaderboard</h1>
         <p className="mt-1 text-muted-foreground">Ranked by average score across all exams.</p>
       </div>
 
       {meId && myHistory.length > 0 && (
-        <div className="glass-strong rounded-2xl p-6">
+        <div className="glass-strong rounded-2xl p-4 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <h2 className="font-display text-xl font-bold">Your progress</h2>
@@ -100,16 +100,16 @@ export default function LeaderboardPage() {
                 {chartData.length === 1 ? "" : "s"}.
               </p>
             </div>
-            <div className="flex flex-wrap gap-3">
-              <div className="glass rounded-xl px-4 py-2 text-center">
+            <div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:gap-3">
+              <div className="glass rounded-xl px-2.5 py-2 text-center sm:px-4">
                 <div className="text-xs text-muted-foreground">Average</div>
                 <div className="text-lg font-bold gradient-text">{avgMy}%</div>
               </div>
-              <div className="glass rounded-xl px-4 py-2 text-center">
+              <div className="glass rounded-xl px-2.5 py-2 text-center sm:px-4">
                 <div className="text-xs text-muted-foreground">Best</div>
                 <div className="text-lg font-bold gradient-text">{best}%</div>
               </div>
-              <div className="glass rounded-xl px-4 py-2 text-center">
+              <div className="glass rounded-xl px-2.5 py-2 text-center sm:px-4">
                 <div className="text-xs text-muted-foreground">Trend</div>
                 <div
                   className={`flex items-center justify-center gap-1 text-lg font-bold ${trendTone}`}
@@ -223,54 +223,58 @@ export default function LeaderboardPage() {
           </div>
 
           <div className="glass overflow-hidden rounded-2xl">
-            <div className="grid grid-cols-12 border-b border-white/10 px-4 py-3 text-xs uppercase tracking-wider text-muted-foreground">
-              <div className="col-span-1">#</div>
-              <div className="col-span-5">Student</div>
-              <div className="col-span-2 text-right">Exams</div>
-              <div className="col-span-2 text-right">Best</div>
-              <div className="col-span-2 text-right">Average</div>
-            </div>
-            {rows.map((r, i) => {
-              const rank = i + 1;
-              const badge =
-                rank === 1
-                  ? "bg-gradient-to-br from-amber-300 to-yellow-600 text-black"
-                  : rank === 2
-                    ? "bg-gradient-to-br from-slate-200 to-slate-500 text-black"
-                    : rank === 3
-                      ? "bg-gradient-to-br from-orange-300 to-amber-700 text-black"
-                      : "bg-white/10 text-foreground";
-              return (
-                <div
-                  key={r.userId}
-                  className={`grid grid-cols-12 items-center px-4 py-3 text-sm transition ${
-                    r.userId === meId ? "bg-[var(--brand-cyan)]/10" : "hover:bg-white/5"
-                  }`}
-                >
-                  <div className="col-span-1">
-                    <span
-                      className={`grid h-7 w-7 place-items-center rounded-full text-xs font-bold ${badge}`}
-                    >
-                      {rank}
-                    </span>
-                  </div>
-                  <div className="col-span-5 flex items-center gap-2">
-                    <div className="grid h-8 w-8 place-items-center rounded-full btn-gradient text-xs font-bold">
-                      {r.name.charAt(0).toUpperCase()}
-                    </div>
-                    <span>
-                      {r.name}
-                      {r.userId === meId && (
-                        <span className="ml-2 text-xs text-[var(--brand-cyan)]">(you)</span>
-                      )}
-                    </span>
-                  </div>
-                  <div className="col-span-2 text-right">{r.exams}</div>
-                  <div className="col-span-2 text-right">{r.best}%</div>
-                  <div className="col-span-2 text-right font-bold gradient-text">{r.avg}%</div>
+            <div className="overflow-x-auto">
+              <div className="min-w-[540px]">
+                <div className="grid grid-cols-12 border-b border-white/10 px-4 py-3 text-xs uppercase tracking-wider text-muted-foreground">
+                  <div className="col-span-1">#</div>
+                  <div className="col-span-5">Student</div>
+                  <div className="col-span-2 text-right">Exams</div>
+                  <div className="col-span-2 text-right">Best</div>
+                  <div className="col-span-2 text-right">Average</div>
                 </div>
-              );
-            })}
+                {rows.map((r, i) => {
+                  const rank = i + 1;
+                  const badge =
+                    rank === 1
+                      ? "bg-gradient-to-br from-amber-300 to-yellow-600 text-black"
+                      : rank === 2
+                        ? "bg-gradient-to-br from-slate-200 to-slate-500 text-black"
+                        : rank === 3
+                          ? "bg-gradient-to-br from-orange-300 to-amber-700 text-black"
+                          : "bg-white/10 text-foreground";
+                  return (
+                    <div
+                      key={r.userId}
+                      className={`grid grid-cols-12 items-center px-4 py-3 text-sm transition ${
+                        r.userId === meId ? "bg-[var(--brand-cyan)]/10" : "hover:bg-white/5"
+                      }`}
+                    >
+                      <div className="col-span-1">
+                        <span
+                          className={`grid h-7 w-7 place-items-center rounded-full text-xs font-bold ${badge}`}
+                        >
+                          {rank}
+                        </span>
+                      </div>
+                      <div className="col-span-5 flex min-w-0 items-center gap-2 pr-2">
+                        <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full btn-gradient text-xs font-bold">
+                          {r.name.charAt(0).toUpperCase()}
+                        </div>
+                        <span className="truncate">
+                          {r.name}
+                          {r.userId === meId && (
+                            <span className="ml-2 text-xs text-[var(--brand-cyan)]">(you)</span>
+                          )}
+                        </span>
+                      </div>
+                      <div className="col-span-2 text-right">{r.exams}</div>
+                      <div className="col-span-2 text-right">{r.best}%</div>
+                      <div className="col-span-2 text-right font-bold gradient-text">{r.avg}%</div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </>
       )}

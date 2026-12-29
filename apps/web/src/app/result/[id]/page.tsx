@@ -90,7 +90,7 @@ export default function ResultDetailPage() {
 
   return (
     <div className="space-y-8">
-      <div className="glass-strong rounded-3xl p-8 text-center">
+      <div className="glass-strong rounded-3xl p-5 text-center sm:p-8">
         <Trophy className="mx-auto h-10 w-10 text-[var(--brand-cyan)] glow-pulse" />
         <p className="mt-2 text-sm text-muted-foreground">
           {r.subjectName} · {r.chapterTitle}
@@ -100,7 +100,7 @@ export default function ResultDetailPage() {
 
         <p className="mt-2 text-lg font-medium">{grade}</p>
 
-        <div className="mx-auto mt-6 grid max-w-3xl grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="mx-auto mt-6 grid max-w-3xl grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
           <Stat
             label="Total Questions"
             value={r.totalQuestions}
@@ -184,40 +184,40 @@ export default function ResultDetailPage() {
             const qChapterTitle = q.chapterTitle ?? r.chapterTitle;
 
             return (
-              <div key={`${q.text.slice(0, 24)}-${i}`} className="glass rounded-2xl p-5">
-                <div className="flex items-start gap-3">
-                  <span
-                    className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold ${
-                      isCorrect
-                        ? "bg-emerald-500/20 text-emerald-300"
-                        : "bg-rose-500/20 text-rose-300"
-                    }`}
-                  >
-                    {i + 1}
-                  </span>
-                  <div className="flex-1">
-                    <div className="flex items-start gap-3">
-                      <div className="flex-1 font-medium leading-relaxed">{q.text}</div>
-                      <div className="flex items-center gap-2">
-                        <span
-                          className="glass inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs text-muted-foreground"
-                          title="Time spent on this question"
-                        >
-                          <Clock className="h-3 w-3 text-[var(--brand-cyan)]" /> {tmm}:{tss}
-                        </span>
-                        <BookmarkButton
-                          question={{
-                            subjectSlug: qSubjectSlug,
-                            subjectName: qSubjectName,
-                            chapterTitle: qChapterTitle,
-                            text: q.text,
-                            options: q.options,
-                            correctOption: q.correctOption,
-                            explanation: q.explanation,
-                          }}
-                        />
-                      </div>
+              <div key={`${q.text.slice(0, 24)}-${i}`} className="glass rounded-2xl p-4 sm:p-5">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+                  <div className="flex items-center justify-between gap-2 sm:contents">
+                    <span
+                      className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold sm:mt-0.5 sm:h-6 sm:w-6 ${
+                        isCorrect
+                          ? "bg-emerald-500/20 text-emerald-300"
+                          : "bg-rose-500/20 text-rose-300"
+                      }`}
+                    >
+                      {i + 1}
+                    </span>
+                    <div className="flex items-center gap-2 sm:order-3">
+                      <span
+                        className="glass inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs text-muted-foreground"
+                        title="Time spent on this question"
+                      >
+                        <Clock className="h-3 w-3 text-[var(--brand-cyan)]" /> {tmm}:{tss}
+                      </span>
+                      <BookmarkButton
+                        question={{
+                          subjectSlug: qSubjectSlug,
+                          subjectName: qSubjectName,
+                          chapterTitle: qChapterTitle,
+                          text: q.text,
+                          options: q.options,
+                          correctOption: q.correctOption,
+                          explanation: q.explanation,
+                        }}
+                      />
                     </div>
+                  </div>
+                  <div className="min-w-0 flex-1 sm:order-2">
+                    <div className="min-w-0 break-words font-medium leading-relaxed">{q.text}</div>
 
                     <div className="mt-3 grid gap-1.5">
                       {Object.entries(q.options).map(([k, v]) => {
@@ -232,11 +232,13 @@ export default function ResultDetailPage() {
                             key={k}
                             className={`flex items-start gap-3 rounded-lg border px-3 py-2 text-sm ${cls}`}
                           >
-                            <span className="font-semibold uppercase">{k}.</span>
-                            <span className="flex-1">{v}</span>
-                            {isAnswer && <span className="text-xs text-emerald-300">Correct</span>}
+                            <span className="shrink-0 font-semibold uppercase">{k}.</span>
+                            <span className="min-w-0 flex-1 break-words">{v}</span>
+                            {isAnswer && (
+                              <span className="shrink-0 text-xs text-emerald-300">Correct</span>
+                            )}
                             {isSelected && !isAnswer && (
-                              <span className="text-xs text-rose-300">Your answer</span>
+                              <span className="shrink-0 text-xs text-rose-300">Your answer</span>
                             )}
                           </div>
                         );
@@ -249,7 +251,7 @@ export default function ResultDetailPage() {
                     </div>
 
                     {q.explanation && (
-                      <div className="mt-3 rounded-xl border border-[var(--brand-cyan)]/30 bg-[var(--brand-cyan)]/10 p-3 text-sm leading-relaxed">
+                      <div className="mt-3 break-words rounded-xl border border-[var(--brand-cyan)]/30 bg-[var(--brand-cyan)]/10 p-3 text-sm leading-relaxed">
                         <span className="font-semibold text-[var(--brand-cyan)]">
                           Explanation:{" "}
                         </span>
@@ -291,7 +293,7 @@ function Stat({
         {icon}
         {label}
       </div>
-      <div className="mt-1 text-xl font-bold">{value}</div>
+      <div className="mt-1 text-lg font-bold sm:text-xl">{value}</div>
     </div>
   );
 }

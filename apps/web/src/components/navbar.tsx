@@ -5,7 +5,7 @@ import { signOut, useSession } from "@/lib/auth-client";
 import { LogOut, Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 const PUBLIC_LINKS = [
@@ -25,6 +25,20 @@ export function Navbar() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
 
+  useEffect(() => {
+    void pathname;
+    setOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open]);
+
   const links = user
     ? [{ href: "/dashboard", label: "Dashboard" }, ...PUBLIC_LINKS.slice(1)]
     : PUBLIC_LINKS;
@@ -39,18 +53,22 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-40 w-full px-4 sm:px-6">
       <div className="glass mx-auto mt-3 flex max-w-7xl items-center justify-between rounded-2xl px-4 py-3 sm:px-6">
-        <Link href="/" className="flex items-center cursor-pointer" aria-label="MeritQuest home">
-          <img src="/logo.png" alt="MeritQuest" className="h-11 w-auto sm:h-12" />
+        <Link
+          href="/"
+          className="flex shrink-0 items-center cursor-pointer"
+          aria-label="MeritQuest home"
+        >
+          <img src="/logo.png" alt="MeritQuest" className="h-9 w-auto sm:h-11 lg:h-12" />
         </Link>
 
-        <nav className="hidden items-center gap-1 lg:flex">
+        <nav className="hidden items-center gap-0.5 lg:flex xl:gap-1">
           {links.map((l) => {
             const active = l.href === "/" ? pathname === "/" : pathname.startsWith(l.href);
             return (
               <Link
                 key={l.href}
                 href={l.href}
-                className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-all duration-150 ${
+                className={`whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm font-medium transition-all duration-150 xl:px-3 ${
                   active
                     ? "bg-white/10 text-foreground"
                     : "text-muted-foreground hover:bg-white/10 hover:text-foreground"
@@ -114,9 +132,11 @@ export function Navbar() {
           <ThemeToggle />
           <button
             type="button"
-            className="rounded-lg p-2 transition-all hover:bg-white/10 cursor-pointer"
+            className="grid h-11 w-11 place-items-center rounded-lg transition-all hover:bg-white/10 cursor-pointer"
             onClick={() => setOpen((o) => !o)}
             aria-label="Menu"
+            aria-expanded={open}
+            aria-controls="mobile-nav-menu"
           >
             {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -124,7 +144,10 @@ export function Navbar() {
       </div>
 
       {open && (
-        <div className="lg:hidden glass mx-auto mt-2 max-w-7xl rounded-2xl p-3">
+        <div
+          id="mobile-nav-menu"
+          className="lg:hidden glass mx-auto mt-2 max-w-7xl rounded-2xl p-3"
+        >
           <div className="flex flex-col gap-1">
             {links.map((l) => {
               const active = l.href === "/" ? pathname === "/" : pathname.startsWith(l.href);
@@ -133,7 +156,7 @@ export function Navbar() {
                   key={l.href}
                   href={l.href}
                   onClick={() => setOpen(false)}
-                  className={`rounded-lg px-3 py-2 text-sm ${
+                  className={`flex min-h-11 items-center rounded-lg px-3 py-2.5 text-sm ${
                     active ? "bg-white/10 font-medium" : "hover:bg-white/5"
                   }`}
                 >
@@ -147,7 +170,7 @@ export function Navbar() {
                 <Link
                   href="/profile"
                   onClick={() => setOpen(false)}
-                  className="rounded-lg px-3 py-2 text-sm hover:bg-white/5"
+                  className="flex min-h-11 items-center rounded-lg px-3 py-2.5 text-sm hover:bg-white/5"
                 >
                   Profile ({user.name})
                 </Link>
@@ -157,7 +180,7 @@ export function Navbar() {
                     setOpen(false);
                     void handleSignOut();
                   }}
-                  className="rounded-lg px-3 py-2 text-left text-sm hover:bg-white/5"
+                  className="flex min-h-11 items-center rounded-lg px-3 py-2.5 text-left text-sm hover:bg-white/5"
                 >
                   Sign out
                 </button>
@@ -167,14 +190,14 @@ export function Navbar() {
                 <Link
                   href="/login"
                   onClick={() => setOpen(false)}
-                  className="rounded-lg px-3 py-2 text-sm hover:bg-white/5"
+                  className="flex min-h-11 items-center rounded-lg px-3 py-2.5 text-sm hover:bg-white/5"
                 >
                   Login
                 </Link>
                 <Link
                   href="/register"
                   onClick={() => setOpen(false)}
-                  className="rounded-lg px-3 py-2 text-center text-sm btn-gradient btn-gradient-hover"
+                  className="flex min-h-11 items-center justify-center rounded-lg px-3 py-2.5 text-center text-sm btn-gradient btn-gradient-hover"
                 >
                   Get Started
                 </Link>

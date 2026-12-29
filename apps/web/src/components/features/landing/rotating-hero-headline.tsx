@@ -48,7 +48,7 @@ export function RotatingHeroHeadline({
   return (
     <h1
       className={cn(
-        "mt-6 text-4xl font-bold leading-tight tracking-tight text-foreground sm:text-6xl flex flex-col items-center text-center",
+        "mt-6 text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-5xl md:text-6xl flex flex-col items-center text-center",
         className,
       )}
     >

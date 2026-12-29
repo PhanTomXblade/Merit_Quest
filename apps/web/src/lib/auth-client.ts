@@ -10,3 +10,20 @@ export const authClient = createAuthClient({
 });
 
 export const { useSession, signIn, signUp, signOut } = authClient;
+
+export async function resendVerificationEmail(email: string): Promise<void> {
+  const res = await fetch("/api/auth/send-verification-email", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ email }),
+  });
+
+  if (!res.ok) {
+    const data = (await res.json().catch(() => null)) as {
+      message?: string;
+      error?: string;
+    } | null;
+    throw new Error(data?.message ?? data?.error ?? "Could not send verification email");
+  }
+}

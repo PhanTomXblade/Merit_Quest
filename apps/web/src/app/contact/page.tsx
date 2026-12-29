@@ -96,11 +96,11 @@ export default function ContactPage() {
           </Button>
         </form>
 
-        <div className="mt-6 flex items-center gap-2 border-t border-white/10 pt-4 text-xs text-muted-foreground">
-          <Mail className="h-4 w-4" /> Direct email:{" "}
+        <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-white/10 pt-4 text-xs text-muted-foreground">
+          <Mail className="h-4 w-4 shrink-0" /> Direct email:{" "}
           <a
             href="mailto:meritquest002@gmail.com"
-            className="text-[var(--brand-cyan)] hover:underline"
+            className="break-all text-[var(--brand-cyan)] hover:underline"
           >
             meritquest002@gmail.com
           </a>

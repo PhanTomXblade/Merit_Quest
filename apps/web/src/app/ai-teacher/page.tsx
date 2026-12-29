@@ -2,11 +2,11 @@
 
 import { MarkdownMath } from "@/components/markdown-math";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { apiFetch } from "@/lib/api";
+import { streamAiTutor } from "@/lib/api";
 import { useTutorStore } from "@/stores/tutor-store";
 import { buildTutorPrompt } from "@meritquest/shared";
 import { BookOpenCheck, Bot, Brain, Loader2, Send, User, Wand2 } from "lucide-react";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 
 interface Message {
   role: "user" | "assistant";
@@ -41,36 +41,81 @@ export default function AiTeacherPage() {
   const [contextTitle, setContextTitle] = useState<string | null>(null);
   const startedRef = useRef(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  const runStream = useCallback(
+    async (outgoing: Message[], activeSessionId: string | undefined, onRollback: () => void) => {
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      let hasStreamed = false;
+      try {
+        const res = await streamAiTutor({
+          sessionId: activeSessionId,
+          messages: outgoing,
+          signal: controller.signal,
+          onDelta: (delta) => {
+            if (!hasStreamed) {
+              hasStreamed = true;
+              setMessages((prev) => [...prev, { role: "assistant", content: delta }]);
+            } else {
+              setMessages((prev) => {
+                const updated = prev.slice();
+                const last = updated[updated.length - 1];
+                if (last?.role === "assistant") {
+                  updated[updated.length - 1] = { ...last, content: last.content + delta };
+                }
+                return updated;
+              });
+            }
+          },
+        });
+        if (res.sessionId) setSessionId(res.sessionId);
+      } catch (err) {
+        if (controller.signal.aborted && err instanceof Error && err.name === "AbortError") {
+          return;
+        }
+        setError(
+          err instanceof Error
+            ? err.message
+            : "AI Tutor is temporarily unavailable. Please try again later.",
+        );
+        if (!hasStreamed) {
+          onRollback();
+        }
+      } finally {
+        if (abortRef.current === controller) {
+          abortRef.current = null;
+        }
+        setLoading(false);
+        setTimeout(() => inputRef.current?.focus(), 0);
+      }
+    },
+    [],
+  );
 
   async function send(text: string) {
     const trimmed = text.trim();
     if (!trimmed || loading) return;
     setError(null);
 
-    const next: Message[] = [...messages, { role: "user", content: trimmed }];
+    const prevMessages = messages;
+    const next: Message[] = [...prevMessages, { role: "user", content: trimmed }];
     setMessages(next);
     setInput("");
     setLoading(true);
 
-    try {
-      const res = await apiFetch<{ reply: string; sessionId?: string }>("/api/ai-tutor/chat", {
-        method: "POST",
-        body: JSON.stringify({ sessionId, messages: next }),
-      });
-      if (res.sessionId) setSessionId(res.sessionId);
-      setMessages([...next, { role: "assistant", content: res.reply }]);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "AI Tutor is temporarily unavailable. Please try again later.",
-      );
-      setMessages(messages);
+    await runStream(next, sessionId, () => {
+      setMessages(prevMessages);
       setInput(trimmed);
-    } finally {
-      setLoading(false);
-      setTimeout(() => inputRef.current?.focus(), 0);
-    }
+    });
   }
 
   useEffect(() => {
@@ -85,27 +130,11 @@ export default function AiTeacherPage() {
     setMessages(initialMsg);
     setLoading(true);
 
-    void apiFetch<{ reply: string; sessionId?: string }>("/api/ai-tutor/chat", {
-      method: "POST",
-      body: JSON.stringify({ messages: initialMsg }),
-    })
-      .then((res) => {
-        if (res.sessionId) setSessionId(res.sessionId);
-        setMessages([...initialMsg, { role: "assistant", content: res.reply }]);
-      })
-      .catch((err) => {
-        setError(
-          err instanceof Error
-            ? err.message
-            : "AI Tutor is temporarily unavailable. Please try again later.",
-        );
-        setMessages([]);
-        setInput(prompt);
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  }, []);
+    void runStream(initialMsg, undefined, () => {
+      setMessages([]);
+      setInput(prompt);
+    });
+  }, [runStream]);
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -143,7 +172,7 @@ export default function AiTeacherPage() {
       )}
 
       <div className="glass overflow-hidden rounded-3xl">
-        <ScrollArea className="h-[56vh]">
+        <ScrollArea className="h-[55dvh] min-h-[320px] max-h-[680px]">
           <div className="space-y-4 p-4 sm:p-6">
             {messages.length === 0 && !loading && (
               <div className="flex flex-col items-center justify-center gap-6 py-10 text-center">
@@ -175,10 +204,10 @@ export default function AiTeacherPage() {
             )}
 
             {messages.map((m, i) => {
-              const msgKey = `${m.role}-${i}-${m.content.slice(0, 16)}`;
+              const msgKey = `${m.role}-${i}`;
               return m.role === "user" ? (
                 <div key={msgKey} className="flex items-start justify-end gap-3">
-                  <div className="max-w-[80%] whitespace-pre-wrap rounded-2xl rounded-tr-sm btn-gradient px-4 py-2.5 text-sm">
+                  <div className="min-w-0 max-w-[88%] whitespace-pre-wrap break-words rounded-2xl rounded-tr-sm btn-gradient px-4 py-2.5 text-sm sm:max-w-[80%]">
                     {m.content}
                   </div>
                   <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/5">
@@ -190,14 +219,14 @@ export default function AiTeacherPage() {
                   <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl btn-gradient">
                     <Bot className="h-4 w-4" />
                   </span>
-                  <div className="glass min-w-0 max-w-[85%] rounded-2xl rounded-tl-sm px-4 py-2.5 text-sm leading-relaxed">
+                  <div className="glass min-w-0 max-w-[90%] break-words rounded-2xl rounded-tl-sm px-4 py-2.5 text-sm leading-relaxed sm:max-w-[85%]">
                     <MarkdownMath content={m.content} />
                   </div>
                 </div>
               );
             })}
 
-            {loading && (
+            {loading && messages[messages.length - 1]?.role !== "assistant" && (
               <div className="flex items-start gap-3">
                 <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl btn-gradient">
                   <Bot className="h-4 w-4" />
@@ -226,7 +255,7 @@ export default function AiTeacherPage() {
                 type="button"
                 disabled={loading}
                 onClick={() => setInput((v) => a.prompt + v)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground disabled:opacity-50 cursor-pointer"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground disabled:opacity-50 cursor-pointer sm:min-h-0"
               >
                 <Wand2 className="h-3 w-3" />
                 {a.label}

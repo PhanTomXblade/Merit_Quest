@@ -56,7 +56,7 @@ export function BookmarkButton({ question }: { question: BookmarkQuestionPayload
         toggle.mutate();
       }}
       disabled={toggle.isPending}
-      className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl border transition cursor-pointer ${
+      className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl border transition cursor-pointer sm:h-9 sm:w-9 ${
         isSaved
           ? "border-[var(--brand-cyan)] bg-[var(--brand-cyan)]/20 text-[var(--brand-cyan)]"
           : "border-white/10 bg-white/5 text-muted-foreground hover:bg-white/10 hover:text-foreground"

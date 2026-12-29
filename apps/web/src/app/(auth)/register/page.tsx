@@ -1,21 +1,31 @@
 "use client";
 
+import { GoogleAuthButton } from "@/components/google-auth-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { signUp } from "@/lib/auth-client";
+import { resendVerificationEmail, signUp } from "@/lib/auth-client";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { type RegisterInput, registerSchema } from "@meritquest/shared";
-import { Loader2, UserPlus } from "lucide-react";
+import { Loader2, MailCheck, UserPlus } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 export default function RegisterPage() {
-  const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
+  const [registeredEmail, setRegisteredEmail] = useState<string | null>(null);
+  const [resending, setResending] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
 
   const {
     register,
@@ -39,10 +49,70 @@ export default function RegisterPage() {
       return;
     }
 
-    toast.success("Account created! Welcome to MeritQuest.");
-    router.push("/dashboard");
-    router.refresh();
+    setRegisteredEmail(values.email);
+    setResendCooldown(30);
+    toast.success("Account created! A verification message has been sent to your email.");
   };
+
+  const handleResend = async () => {
+    if (!registeredEmail || resending || resendCooldown > 0) return;
+    setResending(true);
+    try {
+      await resendVerificationEmail(registeredEmail);
+      setResendCooldown(30);
+      toast.success("Verification email sent! Please check your inbox.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not resend verification email");
+    } finally {
+      setResending(false);
+    }
+  };
+
+  if (registeredEmail) {
+    return (
+      <div className="mx-auto max-w-md py-8">
+        <div className="glass-strong rounded-3xl p-6 sm:p-8 text-center">
+          <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl btn-gradient">
+            <MailCheck className="h-5 w-5" />
+          </div>
+          <h1 className="text-2xl font-bold">Verify your email</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            We&apos;ve sent a verification link to{" "}
+            <span className="font-medium text-foreground">{registeredEmail}</span>. Open the link in
+            that email to verify your account.
+          </p>
+
+          <div className="mt-6 space-y-3">
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              disabled={resending || resendCooldown > 0}
+              onClick={handleResend}
+            >
+              {resending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : resendCooldown > 0 ? (
+                `Resend verification email (${resendCooldown}s)`
+              ) : (
+                "Resend verification email"
+              )}
+            </Button>
+
+            <Button asChild className="w-full" size="lg">
+              <Link href="/dashboard">Continue to Dashboard</Link>
+            </Button>
+          </div>
+
+          <p className="mt-5 text-center text-sm text-muted-foreground">
+            <Link href="/login" className="text-[var(--brand-cyan)] hover:underline">
+              Back to Sign in
+            </Link>
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-md py-8">
@@ -55,6 +125,14 @@ export default function RegisterPage() {
           <p className="mt-1 text-sm text-muted-foreground">
             Start practicing MCQs and tracking your progress
           </p>
+        </div>
+
+        <GoogleAuthButton onError={setServerError} disabled={isSubmitting} />
+
+        <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
+          <div className="h-px flex-1 bg-white/10" />
+          <span>or continue with email</span>
+          <div className="h-px flex-1 bg-white/10" />
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">

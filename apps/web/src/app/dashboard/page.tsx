@@ -71,7 +71,7 @@ export default function DashboardPage() {
     <div className="space-y-8">
       <div>
         <p className="text-sm text-muted-foreground">Welcome back,</p>
-        <h1 className="text-3xl font-bold">{user.name} 👋</h1>
+        <h1 className="break-words text-2xl font-bold sm:text-3xl">{user.name} 👋</h1>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -174,15 +174,15 @@ export default function DashboardPage() {
               <Link
                 key={r.id}
                 href={`/result/${r.id}`}
-                className="flex items-center justify-between p-4 hover:bg-white/5 transition-colors"
+                className="flex items-center justify-between gap-3 p-4 hover:bg-white/5 transition-colors"
               >
-                <div>
-                  <div className="font-medium">{r.chapterTitle}</div>
-                  <div className="text-xs text-muted-foreground">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-medium">{r.chapterTitle}</div>
+                  <div className="truncate text-xs text-muted-foreground">
                     {r.subjectName} · {format(new Date(r.createdAt), "MMM d, yyyy p")}
                   </div>
                 </div>
-                <div className="text-right">
+                <div className="shrink-0 text-right">
                   <div className="text-lg font-bold gradient-text">{r.scorePercent}%</div>
                   <div className="text-xs text-muted-foreground">
                     {r.correctCount}/{r.totalQuestions}

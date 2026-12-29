@@ -70,14 +70,14 @@ export default function HomePage() {
             </Link>
           </div>
 
-          <div className="mx-auto mt-10 grid max-w-2xl grid-cols-3 gap-3">
+          <div className="mx-auto mt-10 grid max-w-2xl grid-cols-3 gap-2 sm:gap-3">
             {[
               { target: subjects.length, suffix: "", duration: 0.8, l: "Subjects" },
               { target: totalChapters, suffix: "", duration: 1.1, l: "Chapters" },
               { target: totalQuestions, suffix: "+", duration: 1.5, l: "MCQs" },
             ].map((s) => (
-              <div key={s.l} className="glass rounded-2xl p-4">
-                <div className="text-2xl font-bold gradient-text">
+              <div key={s.l} className="glass rounded-2xl p-3 sm:p-4">
+                <div className="text-xl font-bold gradient-text sm:text-2xl">
                   <AnimatedCounter target={s.target} suffix={s.suffix} duration={s.duration} />
                 </div>
                 <div className="text-xs text-muted-foreground">{s.l}</div>
@@ -88,7 +88,7 @@ export default function HomePage() {
       </section>
 
       <section>
-        <h2 className="mb-8 text-center text-3xl font-bold">
+        <h2 className="mb-8 text-center text-2xl font-bold sm:text-3xl">
           Everything you need to top the merit list
         </h2>
         <div className="grid gap-5 md:grid-cols-3">
@@ -137,8 +137,8 @@ export default function HomePage() {
 
       {subjects.length > 0 && (
         <section>
-          <div className="mb-6 flex items-end justify-between">
-            <h2 className="text-3xl font-bold">Subjects</h2>
+          <div className="mb-6 flex items-end justify-between gap-3">
+            <h2 className="text-2xl font-bold sm:text-3xl">Subjects</h2>
             <Link href="/subjects" className="text-sm text-[var(--brand-cyan)] hover:underline">
               View all →
             </Link>

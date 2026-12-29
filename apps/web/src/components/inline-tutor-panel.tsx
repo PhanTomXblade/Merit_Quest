@@ -1,10 +1,10 @@
 "use client";
 
 import { MarkdownMath } from "@/components/markdown-math";
-import { apiFetch } from "@/lib/api";
+import { streamAiTutor } from "@/lib/api";
 import { buildTutorPrompt } from "@meritquest/shared";
 import { Bot, Loader2, Send, Sparkles, User, Wand2 } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 
 interface ChatMsg {
   role: "user" | "assistant";
@@ -43,13 +43,21 @@ export function InlineTutorPanel({
   const [error, setError] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [sessionId, setSessionId] = useState<string | undefined>(undefined);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
 
   async function ask(userText: string, seedWithContext = false) {
     if (loading) return;
     setError(null);
 
+    const prevMessages = messages;
     let outgoing: ChatMsg[];
-    if (seedWithContext || messages.length === 0) {
+    if (seedWithContext || prevMessages.length === 0) {
       const ctxPrompt = buildTutorPrompt({
         text: question.text,
         options: question.options,
@@ -64,38 +72,64 @@ export function InlineTutorPanel({
         : ctxPrompt;
       outgoing = [{ role: "user", content: combined }];
     } else {
-      outgoing = [...messages, { role: "user", content: userText.trim() }];
+      outgoing = [...prevMessages, { role: "user", content: userText.trim() }];
     }
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
 
     setMessages(outgoing);
     setLoading(true);
+
+    let hasStreamed = false;
     try {
-      const res = await apiFetch<{ reply: string; sessionId?: string }>("/api/ai-tutor/chat", {
-        method: "POST",
-        body: JSON.stringify({
-          sessionId,
-          messages: outgoing,
-          questionContext: {
-            text: question.text,
-            options: question.options,
-            correct: question.correctOption,
-            selected: selected ?? undefined,
-            explanation: question.explanation ?? undefined,
-            subjectName,
-            chapterTitle,
-          },
-        }),
+      const res = await streamAiTutor({
+        sessionId,
+        messages: outgoing,
+        questionContext: {
+          text: question.text,
+          options: question.options,
+          correct: question.correctOption,
+          selected: selected ?? undefined,
+          explanation: question.explanation ?? undefined,
+          subjectName,
+          chapterTitle,
+        },
+        signal: controller.signal,
+        onDelta: (delta) => {
+          if (!hasStreamed) {
+            hasStreamed = true;
+            setMessages((prev) => [...prev, { role: "assistant", content: delta }]);
+          } else {
+            setMessages((prev) => {
+              const updated = prev.slice();
+              const last = updated[updated.length - 1];
+              if (last?.role === "assistant") {
+                updated[updated.length - 1] = { ...last, content: last.content + delta };
+              }
+              return updated;
+            });
+          }
+        },
       });
       if (res.sessionId) setSessionId(res.sessionId);
-      setMessages([...outgoing, { role: "assistant", content: res.reply }]);
     } catch (err) {
-      setMessages(messages);
+      if (controller.signal.aborted && err instanceof Error && err.name === "AbortError") {
+        return;
+      }
+      if (!hasStreamed) {
+        setMessages(prevMessages);
+      }
       setError(
         err instanceof Error
           ? err.message
           : "AI Tutor is temporarily unavailable. Please try again later.",
       );
     } finally {
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+      }
       setLoading(false);
     }
   }
@@ -114,7 +148,7 @@ export function InlineTutorPanel({
         <button
           type="button"
           onClick={() => void ask("", true)}
-          className="inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-medium btn-gradient btn-gradient-hover cursor-pointer"
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium btn-gradient btn-gradient-hover cursor-pointer sm:min-h-0 sm:py-1.5"
         >
           <Sparkles className="h-3.5 w-3.5" /> Ask AI Tutor
         </button>
@@ -131,10 +165,10 @@ export function InlineTutorPanel({
     <div className="space-y-3 rounded-2xl border border-purple-500/30 bg-purple-500/5 p-3 sm:p-4">
       <div className="space-y-3">
         {messages.map((m, idx) => {
-          const msgKey = `${m.role}-${idx}-${m.content.slice(0, 16)}`;
+          const msgKey = `${m.role}-${idx}`;
           return m.role === "user" ? (
             <div key={msgKey} className="flex items-start justify-end gap-2">
-              <div className="max-w-[85%] whitespace-pre-wrap rounded-xl btn-gradient px-3 py-2 text-sm">
+              <div className="min-w-0 max-w-[88%] whitespace-pre-wrap break-words rounded-xl btn-gradient px-3 py-2 text-sm sm:max-w-[85%]">
                 {m.content}
               </div>
               <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-white/10 bg-white/5">
@@ -146,13 +180,13 @@ export function InlineTutorPanel({
               <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg btn-gradient">
                 <Bot className="h-3.5 w-3.5" />
               </span>
-              <div className="min-w-0 max-w-[90%] rounded-xl border border-purple-500/30 bg-purple-500/10 px-3 py-2 text-sm leading-relaxed">
+              <div className="min-w-0 max-w-[92%] break-words rounded-xl border border-purple-500/30 bg-purple-500/10 px-3 py-2 text-sm leading-relaxed sm:max-w-[90%]">
                 <MarkdownMath content={m.content} />
               </div>
             </div>
           );
         })}
-        {loading && (
+        {loading && messages[messages.length - 1]?.role !== "assistant" && (
           <div className="flex items-start gap-2">
             <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg btn-gradient">
               <Bot className="h-3.5 w-3.5" />
@@ -177,7 +211,7 @@ export function InlineTutorPanel({
             type="button"
             disabled={loading}
             onClick={() => void ask(a.prompt)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground disabled:opacity-50 cursor-pointer"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground disabled:opacity-50 cursor-pointer sm:min-h-0"
           >
             <Wand2 className="h-3 w-3" />
             {a.label}

@@ -16,7 +16,7 @@ export function ThemeToggle() {
     return (
       <button
         type="button"
-        className="rounded-lg p-2 text-muted-foreground"
+        className="grid h-11 w-11 place-items-center rounded-lg text-muted-foreground lg:h-9 lg:w-9"
         aria-label="Toggle theme"
       >
         <Moon className="h-4 w-4" />
@@ -30,7 +30,7 @@ export function ThemeToggle() {
     <button
       type="button"
       onClick={() => setTheme(isDark ? "light" : "dark")}
-      className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground cursor-pointer"
+      className="grid h-11 w-11 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground cursor-pointer lg:h-9 lg:w-9"
       aria-label="Toggle theme"
       title={isDark ? "Switch to light mode" : "Switch to dark mode"}
     >

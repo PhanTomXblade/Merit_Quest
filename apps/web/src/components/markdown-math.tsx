@@ -24,7 +24,7 @@ export function MarkdownMath({ content, className }: { content: string; classNam
   const normalized = normalizeMathDelimiters(content);
 
   return (
-    <div className={`markdown-math text-sm leading-relaxed ${className ?? ""}`}>
+    <div className={`markdown-math min-w-0 break-words text-sm leading-relaxed ${className ?? ""}`}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[[rehypeKatex, { strict: false, throwOnError: false }]]}

@@ -1,5 +1,6 @@
 "use client";
 
+import { GoogleAuthButton } from "@/components/google-auth-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -53,6 +54,14 @@ export default function LoginPage() {
           </div>
           <h1 className="text-2xl font-bold">Welcome back</h1>
           <p className="mt-1 text-sm text-muted-foreground">Sign in to continue your prep</p>
+        </div>
+
+        <GoogleAuthButton onError={setServerError} disabled={isSubmitting} />
+
+        <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
+          <div className="h-px flex-1 bg-white/10" />
+          <span>or continue with email</span>
+          <div className="h-px flex-1 bg-white/10" />
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">

@@ -10,14 +10,10 @@ export function CircularScore({ score }: { score: number }) {
     score >= 80 ? "#34d399" : score >= 60 ? "#60a5fa" : score >= 40 ? "#fbbf24" : "#fb7185";
 
   return (
-    <div
-      className="relative mx-auto mt-4 grid place-items-center"
-      style={{ width: size, height: size }}
-    >
+    <div className="relative mx-auto mt-4 grid h-36 w-36 place-items-center sm:h-[180px] sm:w-[180px]">
       <svg
-        width={size}
-        height={size}
-        className="-rotate-90"
+        viewBox={`0 0 ${size} ${size}`}
+        className="h-full w-full -rotate-90"
         role="img"
         aria-label={`Score ${score}%`}
       >
@@ -54,7 +50,7 @@ export function CircularScore({ score }: { score: number }) {
       </svg>
       <div className="absolute inset-0 grid place-items-center">
         <div className="text-center">
-          <div className="text-5xl font-bold leading-none gradient-text">{score}%</div>
+          <div className="text-4xl font-bold leading-none gradient-text sm:text-5xl">{score}%</div>
           <div className="mt-1 text-[10px] uppercase tracking-widest text-muted-foreground">
             Score
           </div>

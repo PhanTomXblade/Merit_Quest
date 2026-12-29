@@ -104,6 +104,20 @@ examsRoute.post("/submit", async (c) => {
   }
 
   const data = parsed.data;
+  const rawKey = data.idempotencyKey ?? c.req.header("idempotency-key")?.trim();
+  const idempotencyKey = rawKey && rawKey.length >= 8 && rawKey.length <= 128 ? rawKey : null;
+
+  if (idempotencyKey) {
+    const [existing] = await db
+      .select()
+      .from(examAttempts)
+      .where(and(eq(examAttempts.userId, user.id), eq(examAttempts.idempotencyKey, idempotencyKey)))
+      .limit(1);
+    if (existing) {
+      return c.json({ attempt: existing, deduplicated: true }, 200);
+    }
+  }
+
   const answerMap: Record<number, string | null> = {};
   for (const a of data.answers) {
     answerMap[a.qIndex] = a.selected;
@@ -115,41 +129,58 @@ examsRoute.post("/submit", async (c) => {
     data.negativeMarkPerWrong,
   );
 
-  const [attempt] = await db
-    .insert(examAttempts)
-    .values({
-      userId: user.id,
-      mode: data.mode,
-      subjectSlug: data.subjectSlug,
-      subjectName: data.subjectName,
-      chapterTitle: data.chapterTitle,
-      totalQuestions: summary.total,
-      correctCount: summary.correct,
-      wrongCount: summary.wrong,
-      unansweredCount: summary.unanswered,
-      negativeMark: summary.negativeMark,
-      finalScore: summary.finalScore,
-      scorePercent: summary.scorePercent,
-      durationSec: data.durationSec,
-      answersJson: data.answers,
-      questionsSnapshotJson: data.questions,
-    })
-    .returning();
+  const result = await db.transaction(async (tx) => {
+    const [inserted] = await tx
+      .insert(examAttempts)
+      .values({
+        userId: user.id,
+        idempotencyKey,
+        mode: data.mode,
+        subjectSlug: data.subjectSlug,
+        subjectName: data.subjectName,
+        chapterTitle: data.chapterTitle,
+        totalQuestions: summary.total,
+        correctCount: summary.correct,
+        wrongCount: summary.wrong,
+        unansweredCount: summary.unanswered,
+        negativeMark: summary.negativeMark,
+        finalScore: summary.finalScore,
+        scorePercent: summary.scorePercent,
+        durationSec: data.durationSec,
+        answersJson: data.answers,
+        questionsSnapshotJson: data.questions,
+      })
+      .onConflictDoNothing()
+      .returning();
 
-  for (let i = 0; i < data.questions.length; i++) {
-    const q = data.questions[i];
-    const selected = answerMap[i];
-    if (selected && selected !== q.correctOption) {
-      const sSlug = q.subjectSlug ?? data.subjectSlug;
-      const sName = q.subjectName ?? data.subjectName;
-      const cTitle = q.chapterTitle ?? data.chapterTitle;
-      const key = questionIdentityKey(sSlug, cTitle, q.text);
+    if (!inserted && idempotencyKey) {
+      const [existing] = await tx
+        .select()
+        .from(examAttempts)
+        .where(
+          and(eq(examAttempts.userId, user.id), eq(examAttempts.idempotencyKey, idempotencyKey)),
+        )
+        .limit(1);
+      if (existing) {
+        return { attempt: existing, deduplicated: true };
+      }
+    }
 
-      await db
-        .insert(wrongQuestions)
-        .values({
+    if (!inserted) {
+      throw new Error("Failed to save exam attempt");
+    }
+
+    const wrongRows = [];
+    for (let i = 0; i < data.questions.length; i++) {
+      const q = data.questions[i];
+      const selected = answerMap[i];
+      if (selected && selected !== q.correctOption) {
+        const sSlug = q.subjectSlug ?? data.subjectSlug;
+        const sName = q.subjectName ?? data.subjectName;
+        const cTitle = q.chapterTitle ?? data.chapterTitle;
+        wrongRows.push({
           userId: user.id,
-          questionKey: key,
+          questionKey: questionIdentityKey(sSlug, cTitle, q.text),
           subjectSlug: sSlug,
           subjectName: sName,
           chapterTitle: cTitle,
@@ -158,13 +189,24 @@ examsRoute.post("/submit", async (c) => {
           correctOption: q.correctOption,
           selectedOption: selected,
           explanation: q.explanation ?? null,
-        })
-        .onConflictDoNothing();
+        });
+      }
     }
-  }
 
-  await cacheDel("leaderboard:v1");
-  return c.json({ attempt }, 201);
+    if (wrongRows.length > 0) {
+      await tx.insert(wrongQuestions).values(wrongRows).onConflictDoNothing();
+    }
+
+    return { attempt: inserted, deduplicated: false };
+  });
+
+  if (!result.deduplicated) {
+    await cacheDel("leaderboard:v1");
+  }
+  return c.json(
+    { attempt: result.attempt, deduplicated: result.deduplicated },
+    result.deduplicated ? 200 : 201,
+  );
 });
 
 examsRoute.get("/results", async (c) => {

@@ -157,18 +157,18 @@ function LiveCard({
   href: string;
 }) {
   return (
-    <div className="glass-strong rounded-3xl p-6 sm:p-8">
+    <div className="glass-strong rounded-3xl p-5 sm:p-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex items-center gap-4">
+        <div className="flex min-w-0 flex-1 items-center gap-4">
           <div
             className={`grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br ${gradient}`}
           >
             {icon}
           </div>
-          <div>
+          <div className="min-w-0 flex-1">
             <div className="text-xs uppercase tracking-wider text-[var(--brand-cyan)]">{tag}</div>
             <div className="text-xs text-muted-foreground">{subject}</div>
-            <h2 className="text-xl font-bold sm:text-2xl">{title}</h2>
+            <h2 className="break-words text-xl font-bold sm:text-2xl">{title}</h2>
             <p className="text-sm text-muted-foreground">
               <AnimatedCounter target={count} duration={0.9} /> questions · {timer}
             </p>
@@ -176,7 +176,7 @@ function LiveCard({
         </div>
         <Link
           href={href}
-          className="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 btn-gradient btn-gradient-hover"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl px-5 py-2.5 btn-gradient btn-gradient-hover sm:w-auto"
         >
           Start now
         </Link>

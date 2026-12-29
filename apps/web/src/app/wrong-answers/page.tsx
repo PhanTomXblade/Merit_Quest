@@ -82,7 +82,7 @@ export default function WrongAnswersPage() {
               <button
                 type="button"
                 onClick={() => setPractice((p) => !p)}
-                className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm btn-gradient btn-gradient-hover cursor-pointer"
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl px-4 py-2 text-sm btn-gradient btn-gradient-hover cursor-pointer sm:min-h-0"
               >
                 {practice ? <Eye className="h-4 w-4" /> : <GraduationCap className="h-4 w-4" />}
                 {practice ? "Show answers" : "Practice Mode"}
@@ -90,7 +90,7 @@ export default function WrongAnswersPage() {
               <button
                 type="button"
                 onClick={() => clearAll.mutate()}
-                className="inline-flex items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-sm text-rose-200 hover:bg-rose-500/20 cursor-pointer"
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-sm text-rose-200 hover:bg-rose-500/20 cursor-pointer sm:min-h-0"
               >
                 <Trash2 className="h-4 w-4" /> Clear All
               </button>
@@ -138,7 +138,7 @@ function PracticeCard({
       <div className="mb-2 text-xs text-muted-foreground">
         {item.subjectName} · {item.chapterTitle}
       </div>
-      <div className="font-medium leading-relaxed">{item.text}</div>
+      <div className="break-words font-medium leading-relaxed">{item.text}</div>
 
       <div className="mt-3 grid gap-1.5">
         {Object.entries(item.options).map(([k, v]) => {
@@ -164,10 +164,10 @@ function PracticeCard({
                 key={k}
                 type="button"
                 onClick={() => setPicked(k)}
-                className={`flex items-center gap-3 rounded-lg border px-3 py-2 text-left text-sm cursor-pointer ${cls}`}
+                className={`flex items-start gap-3 rounded-lg border px-3 py-2 text-left text-sm cursor-pointer ${cls}`}
               >
-                <span className="font-semibold uppercase">{k}.</span>
-                <span className="flex-1">{v}</span>
+                <span className="shrink-0 font-semibold uppercase">{k}.</span>
+                <span className="min-w-0 flex-1 break-words">{v}</span>
               </button>
             );
           }
@@ -175,10 +175,10 @@ function PracticeCard({
           return (
             <div
               key={k}
-              className={`flex items-center gap-3 rounded-lg border px-3 py-2 text-sm ${cls}`}
+              className={`flex items-start gap-3 rounded-lg border px-3 py-2 text-sm ${cls}`}
             >
-              <span className="font-semibold uppercase">{k}.</span>
-              <span className="flex-1">{v}</span>
+              <span className="shrink-0 font-semibold uppercase">{k}.</span>
+              <span className="min-w-0 flex-1 break-words">{v}</span>
               {isAnswer && <CheckCircle2 className="h-4 w-4 text-emerald-300" />}
               {isPicked && !isAnswer && <XCircle className="h-4 w-4 text-rose-300" />}
             </div>
@@ -187,7 +187,7 @@ function PracticeCard({
       </div>
 
       {item.explanation && (!practice || picked) && (
-        <div className="mt-3 rounded-xl border border-[var(--brand-cyan)]/30 bg-[var(--brand-cyan)]/10 p-3 text-sm leading-relaxed">
+        <div className="mt-3 break-words rounded-xl border border-[var(--brand-cyan)]/30 bg-[var(--brand-cyan)]/10 p-3 text-sm leading-relaxed">
           <span className="font-semibold text-[var(--brand-cyan)]">Explanation: </span>
           {item.explanation}
         </div>
@@ -197,7 +197,7 @@ function PracticeCard({
         <button
           type="button"
           onClick={onRemove}
-          className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm text-muted-foreground hover:bg-white/10 hover:text-foreground cursor-pointer"
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm text-muted-foreground hover:bg-white/10 hover:text-foreground cursor-pointer sm:min-h-0"
         >
           <Trash2 className="h-4 w-4" /> Mark as Mastered
         </button>

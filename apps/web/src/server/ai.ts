@@ -98,13 +98,7 @@ function isModelNotFoundError(err: unknown): boolean {
   return err instanceof Error && err.message.includes("model_not_found");
 }
 
-export async function generateTutorReply(messages: ChatMessage[]): Promise<string> {
-  const apiKeys = getGroqApiKeys();
-  if (apiKeys.length === 0) {
-    throw new Error("GROQ_API_KEY is not configured");
-  }
-
-  const models = getGroqModels();
+function prepareTutorRequest(messages: ChatMessage[]) {
   const trimmed = trimHistory(messages);
   const lastUser = [...trimmed].reverse().find((m) => m.role === "user");
   const { maxTokens } = classify(lastUser?.content ?? "");
@@ -115,19 +109,39 @@ export async function generateTutorReply(messages: ChatMessage[]): Promise<strin
       content: m.content,
     })),
   ];
+  return { chatMessages, maxTokens };
+}
+
+export async function generateTutorReply(
+  messages: ChatMessage[],
+  signal?: AbortSignal,
+): Promise<string> {
+  const apiKeys = getGroqApiKeys();
+  if (apiKeys.length === 0) {
+    throw new Error("GROQ_API_KEY is not configured");
+  }
+
+  const models = getGroqModels();
+  const { chatMessages, maxTokens } = prepareTutorRequest(messages);
 
   let lastError: unknown;
 
   for (const model of models) {
     for (let i = 0; i < apiKeys.length; i++) {
+      if (signal?.aborted) {
+        throw new Error("Request aborted");
+      }
       try {
-        const groq = new Groq({ apiKey: apiKeys[i] });
-        const completion = await groq.chat.completions.create({
-          model,
-          temperature: 0.3,
-          max_tokens: maxTokens,
-          messages: chatMessages,
-        });
+        const groq = new Groq({ apiKey: apiKeys[i], timeout: 15_000, maxRetries: 0 });
+        const completion = await groq.chat.completions.create(
+          {
+            model,
+            temperature: 0.3,
+            max_tokens: maxTokens,
+            messages: chatMessages,
+          },
+          { signal },
+        );
 
         const reply = completion.choices[0]?.message?.content?.trim() ?? "";
         if (!reply) {
@@ -135,6 +149,88 @@ export async function generateTutorReply(messages: ChatMessage[]): Promise<strin
         }
         return reply;
       } catch (err) {
+        if (signal?.aborted) throw err;
+        lastError = err;
+        const modelMissing = isModelNotFoundError(err);
+        logger.warn(
+          { model, keyIndex: i + 1, totalKeys: apiKeys.length, err },
+          modelMissing
+            ? "Groq model not found, falling back to next model"
+            : i + 1 < apiKeys.length
+              ? "Groq API key failed, falling back to next key"
+              : "Final Groq API key failed for model",
+        );
+        if (modelMissing) {
+          break;
+        }
+      }
+    }
+  }
+
+  throw lastError ?? new Error("All Groq API keys and models failed");
+}
+
+export async function streamTutorReply(
+  messages: ChatMessage[],
+  signal?: AbortSignal,
+): Promise<AsyncIterable<string>> {
+  const apiKeys = getGroqApiKeys();
+  if (apiKeys.length === 0) {
+    throw new Error("GROQ_API_KEY is not configured");
+  }
+
+  const models = getGroqModels();
+  const { chatMessages, maxTokens } = prepareTutorRequest(messages);
+
+  let lastError: unknown;
+
+  for (const model of models) {
+    for (let i = 0; i < apiKeys.length; i++) {
+      if (signal?.aborted) {
+        throw new Error("Request aborted");
+      }
+      try {
+        const groq = new Groq({ apiKey: apiKeys[i], timeout: 15_000, maxRetries: 0 });
+        const stream = await groq.chat.completions.create(
+          {
+            model,
+            temperature: 0.3,
+            max_tokens: maxTokens,
+            messages: chatMessages,
+            stream: true,
+          },
+          { signal },
+        );
+
+        const iterator = stream[Symbol.asyncIterator]();
+        let firstDelta = "";
+        while (true) {
+          const step = await iterator.next();
+          if (step.done) break;
+          const delta = step.value.choices[0]?.delta?.content ?? "";
+          if (delta) {
+            firstDelta = delta;
+            break;
+          }
+        }
+
+        if (!firstDelta) {
+          throw new Error("Empty stream from Groq");
+        }
+
+        return (async function* () {
+          yield firstDelta;
+          while (true) {
+            const step = await iterator.next();
+            if (step.done) break;
+            const delta = step.value.choices[0]?.delta?.content ?? "";
+            if (delta) {
+              yield delta;
+            }
+          }
+        })();
+      } catch (err) {
+        if (signal?.aborted) throw err;
         lastError = err;
         const modelMissing = isModelNotFoundError(err);
         logger.warn(

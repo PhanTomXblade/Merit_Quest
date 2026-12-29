@@ -41,6 +41,7 @@ export const examAnswerItemSchema = z.object({
 });
 
 export const submitExamSchema = z.object({
+  idempotencyKey: z.string().min(8).max(128).optional(),
   mode: z.enum(["chapter", "random", "live_daily", "live_weekly"]).default("chapter"),
   subjectSlug: z.string().min(1),
   subjectName: z.string().min(1),

@@ -109,7 +109,7 @@ export default function StudyNotesPage() {
                 setActiveSlug(s.slug);
                 setOpenChapterIndex(null);
               }}
-              className={`rounded-full px-4 py-1.5 text-sm font-medium transition cursor-pointer ${
+              className={`min-h-10 rounded-full px-4 py-2 text-sm font-medium transition cursor-pointer sm:min-h-0 sm:py-1.5 ${
                 active
                   ? `bg-gradient-to-r ${s.gradient} text-white`
                   : "glass text-muted-foreground hover:text-foreground"
@@ -149,7 +149,9 @@ export default function StudyNotesPage() {
                 >
                   <BookOpen className="h-5 w-5 text-white" />
                 </div>
-                <h2 className="text-2xl font-bold leading-snug">{selectedChapter.title}</h2>
+                <h2 className="min-w-0 break-words text-xl font-bold leading-snug sm:text-2xl">
+                  {selectedChapter.title}
+                </h2>
               </div>
               <div className="space-y-4">
                 {selectedChapter.topics.map((topic) => (
@@ -157,9 +159,11 @@ export default function StudyNotesPage() {
                     key={topic.id}
                     className="glass rounded-2xl border border-border/50 p-4 sm:p-5"
                   >
-                    <h3 className="font-semibold text-[var(--brand-cyan)]">{topic.topicName}</h3>
+                    <h3 className="break-words font-semibold text-[var(--brand-cyan)]">
+                      {topic.topicName}
+                    </h3>
                     {topic.explanation && (
-                      <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
+                      <p className="mt-1.5 whitespace-pre-line break-words text-sm leading-relaxed text-muted-foreground">
                         {topic.explanation}
                       </p>
                     )}
