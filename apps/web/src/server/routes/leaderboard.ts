@@ -1,6 +1,6 @@
 import { asc, db, examAttempts, sql, user } from "@meritquest/db";
 import { Hono } from "hono";
-import { getSessionUser } from "../auth";
+import { EMAIL_NOT_VERIFIED_ERROR, getSessionUser } from "../auth";
 import { cacheGet, cacheSet } from "../redis";
 
 export const leaderboardRoute = new Hono();
@@ -15,6 +15,9 @@ interface LeaderboardRow {
 
 leaderboardRoute.get("/", async (c) => {
   const currentUser = await getSessionUser(c.req.raw.headers);
+  if (currentUser && !currentUser.emailVerified) {
+    return c.json(EMAIL_NOT_VERIFIED_ERROR, 403);
+  }
 
   let rows = await cacheGet<LeaderboardRow[]>("leaderboard:v1");
   if (!rows) {

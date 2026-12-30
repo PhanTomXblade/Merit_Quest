@@ -1,14 +1,15 @@
 import { db, eq, examAttempts, user } from "@meritquest/db";
 import { updateProfileSchema } from "@meritquest/shared";
 import { Hono } from "hono";
-import { getSessionUser } from "../auth";
+import { requireVerifiedUser } from "../auth";
 import { uploadAvatar } from "../storage";
 
 export const profileRoute = new Hono();
 
 profileRoute.get("/", async (c) => {
-  const sessionUser = await getSessionUser(c.req.raw.headers);
-  if (!sessionUser) return c.json({ error: "Unauthorized" }, 401);
+  const auth = await requireVerifiedUser(c.req.raw.headers);
+  if (!auth.user) return c.json(auth.body, auth.status);
+  const sessionUser = auth.user;
 
   const [dbUser] = await db.select().from(user).where(eq(user.id, sessionUser.id)).limit(1);
   const attempts = await db
@@ -33,8 +34,9 @@ profileRoute.get("/", async (c) => {
 });
 
 profileRoute.patch("/", async (c) => {
-  const sessionUser = await getSessionUser(c.req.raw.headers);
-  if (!sessionUser) return c.json({ error: "Unauthorized" }, 401);
+  const auth = await requireVerifiedUser(c.req.raw.headers);
+  if (!auth.user) return c.json(auth.body, auth.status);
+  const sessionUser = auth.user;
 
   const body = await c.req.json().catch(() => null);
   const parsed = updateProfileSchema.safeParse(body);
@@ -52,8 +54,9 @@ profileRoute.patch("/", async (c) => {
 });
 
 profileRoute.post("/avatar", async (c) => {
-  const sessionUser = await getSessionUser(c.req.raw.headers);
-  if (!sessionUser) return c.json({ error: "Unauthorized" }, 401);
+  const auth = await requireVerifiedUser(c.req.raw.headers);
+  if (!auth.user) return c.json(auth.body, auth.status);
+  const sessionUser = auth.user;
 
   const formData = await c.req.formData().catch(() => null);
   const file = formData?.get("file");

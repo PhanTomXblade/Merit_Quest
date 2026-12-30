@@ -1,13 +1,14 @@
 import { and, bookmarks, db, desc, eq, wrongQuestions } from "@meritquest/db";
 import { questionIdentityKey, toggleBookmarkSchema } from "@meritquest/shared";
 import { Hono } from "hono";
-import { getSessionUser } from "../auth";
+import { requireVerifiedUser } from "../auth";
 
 export const practiceRoute = new Hono();
 
 practiceRoute.get("/wrong-answers", async (c) => {
-  const user = await getSessionUser(c.req.raw.headers);
-  if (!user) return c.json({ error: "Unauthorized" }, 401);
+  const auth = await requireVerifiedUser(c.req.raw.headers);
+  if (!auth.user) return c.json(auth.body, auth.status);
+  const user = auth.user;
 
   const items = await db
     .select()
@@ -19,8 +20,9 @@ practiceRoute.get("/wrong-answers", async (c) => {
 });
 
 practiceRoute.delete("/wrong-answers/:id", async (c) => {
-  const user = await getSessionUser(c.req.raw.headers);
-  if (!user) return c.json({ error: "Unauthorized" }, 401);
+  const auth = await requireVerifiedUser(c.req.raw.headers);
+  if (!auth.user) return c.json(auth.body, auth.status);
+  const user = auth.user;
 
   const id = c.req.param("id");
   await db
@@ -31,16 +33,18 @@ practiceRoute.delete("/wrong-answers/:id", async (c) => {
 });
 
 practiceRoute.delete("/wrong-answers", async (c) => {
-  const user = await getSessionUser(c.req.raw.headers);
-  if (!user) return c.json({ error: "Unauthorized" }, 401);
+  const auth = await requireVerifiedUser(c.req.raw.headers);
+  if (!auth.user) return c.json(auth.body, auth.status);
+  const user = auth.user;
 
   await db.delete(wrongQuestions).where(eq(wrongQuestions.userId, user.id));
   return c.json({ ok: true });
 });
 
 practiceRoute.get("/bookmarks", async (c) => {
-  const user = await getSessionUser(c.req.raw.headers);
-  if (!user) return c.json({ error: "Unauthorized" }, 401);
+  const auth = await requireVerifiedUser(c.req.raw.headers);
+  if (!auth.user) return c.json(auth.body, auth.status);
+  const user = auth.user;
 
   const items = await db
     .select()
@@ -52,8 +56,9 @@ practiceRoute.get("/bookmarks", async (c) => {
 });
 
 practiceRoute.post("/bookmarks/toggle", async (c) => {
-  const user = await getSessionUser(c.req.raw.headers);
-  if (!user) return c.json({ error: "Unauthorized" }, 401);
+  const auth = await requireVerifiedUser(c.req.raw.headers);
+  if (!auth.user) return c.json(auth.body, auth.status);
+  const user = auth.user;
 
   const body = await c.req.json().catch(() => null);
   const parsed = toggleBookmarkSchema.safeParse(body);
@@ -91,8 +96,9 @@ practiceRoute.post("/bookmarks/toggle", async (c) => {
 });
 
 practiceRoute.delete("/bookmarks/:id", async (c) => {
-  const user = await getSessionUser(c.req.raw.headers);
-  if (!user) return c.json({ error: "Unauthorized" }, 401);
+  const auth = await requireVerifiedUser(c.req.raw.headers);
+  if (!auth.user) return c.json(auth.body, auth.status);
+  const user = auth.user;
 
   const id = c.req.param("id");
   await db.delete(bookmarks).where(and(eq(bookmarks.id, id), eq(bookmarks.userId, user.id)));
@@ -101,8 +107,9 @@ practiceRoute.delete("/bookmarks/:id", async (c) => {
 });
 
 practiceRoute.delete("/bookmarks", async (c) => {
-  const user = await getSessionUser(c.req.raw.headers);
-  if (!user) return c.json({ error: "Unauthorized" }, 401);
+  const auth = await requireVerifiedUser(c.req.raw.headers);
+  if (!auth.user) return c.json(auth.body, auth.status);
+  const user = auth.user;
 
   await db.delete(bookmarks).where(eq(bookmarks.userId, user.id));
   return c.json({ ok: true });

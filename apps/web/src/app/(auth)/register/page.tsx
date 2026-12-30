@@ -4,6 +4,7 @@ import { GoogleAuthButton } from "@/components/google-auth-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { apiFetch } from "@/lib/api";
 import { resendVerificationEmail, signUp } from "@/lib/auth-client";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { type RegisterInput, registerSchema } from "@meritquest/shared";
@@ -18,6 +19,7 @@ export default function RegisterPage() {
   const [registeredEmail, setRegisteredEmail] = useState<string | null>(null);
   const [resending, setResending] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
+  const [checkingVerification, setCheckingVerification] = useState(false);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -68,6 +70,26 @@ export default function RegisterPage() {
     }
   };
 
+  const handleCheckVerified = async () => {
+    if (checkingVerification) return;
+    setCheckingVerification(true);
+    try {
+      const res = await apiFetch<{ user?: { emailVerified?: boolean } | null }>(
+        "/api/auth/session",
+      );
+      if (res?.user?.emailVerified) {
+        toast.success("Email verified! Redirecting to dashboard...");
+        window.location.href = "/dashboard";
+      } else {
+        toast.info("Please verify your email via the link in your inbox first.");
+      }
+    } catch {
+      toast.error("Could not check verification status. Please try again.");
+    } finally {
+      setCheckingVerification(false);
+    }
+  };
+
   if (registeredEmail) {
     return (
       <div className="mx-auto max-w-md py-8">
@@ -77,7 +99,8 @@ export default function RegisterPage() {
           </div>
           <h1 className="text-2xl font-bold">Verify your email</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            We&apos;ve sent a verification link to{" "}
+            Email verification is required before accessing exams and other features. We&apos;ve
+            sent a verification link to{" "}
             <span className="font-medium text-foreground">{registeredEmail}</span>. Open the link in
             that email to verify your account.
           </p>
@@ -99,8 +122,18 @@ export default function RegisterPage() {
               )}
             </Button>
 
-            <Button asChild className="w-full" size="lg">
-              <Link href="/dashboard">Continue to Dashboard</Link>
+            <Button
+              type="button"
+              className="w-full"
+              size="lg"
+              disabled={checkingVerification}
+              onClick={handleCheckVerified}
+            >
+              {checkingVerification ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                "I've verified my email — Continue"
+              )}
             </Button>
           </div>
 

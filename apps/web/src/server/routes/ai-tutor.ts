@@ -2,7 +2,7 @@ import { aiTutorMessages, aiTutorSessions, db } from "@meritquest/db";
 import { aiTutorChatSchema } from "@meritquest/shared";
 import { Hono } from "hono";
 import { generateTutorReply, streamTutorReply } from "../ai";
-import { getSessionUser } from "../auth";
+import { EMAIL_NOT_VERIFIED_ERROR, getSessionUser } from "../auth";
 import { logger } from "../logger";
 import { checkRateLimit } from "../redis";
 
@@ -10,6 +10,9 @@ export const aiTutorRoute = new Hono();
 
 aiTutorRoute.post("/chat", async (c) => {
   const user = await getSessionUser(c.req.raw.headers);
+  if (user && !user.emailVerified) {
+    return c.json(EMAIL_NOT_VERIFIED_ERROR, 403);
+  }
   const ip = c.req.header("x-forwarded-for") ?? "local";
   const rlKey = user ? `ai:${user.id}` : `ai:${ip}`;
   const rl = await checkRateLimit(rlKey, 20, 60);
@@ -68,6 +71,9 @@ aiTutorRoute.post("/chat", async (c) => {
 
 aiTutorRoute.post("/chat/stream", async (c) => {
   const user = await getSessionUser(c.req.raw.headers);
+  if (user && !user.emailVerified) {
+    return c.json(EMAIL_NOT_VERIFIED_ERROR, 403);
+  }
   const ip = c.req.header("x-forwarded-for") ?? "local";
   const rlKey = user ? `ai:${user.id}` : `ai:${ip}`;
   const rl = await checkRateLimit(rlKey, 20, 60);

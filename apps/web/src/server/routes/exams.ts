@@ -17,7 +17,7 @@ import {
   submitExamSchema,
 } from "@meritquest/shared";
 import { Hono } from "hono";
-import { getSessionUser } from "../auth";
+import { requireVerifiedUser } from "../auth";
 import { cacheDel } from "../redis";
 
 export const examsRoute = new Hono();
@@ -32,8 +32,8 @@ function shuffleArray<T>(items: T[]): T[] {
 }
 
 examsRoute.post("/random", async (c) => {
-  const user = await getSessionUser(c.req.raw.headers);
-  if (!user) return c.json({ error: "Unauthorized" }, 401);
+  const auth = await requireVerifiedUser(c.req.raw.headers);
+  if (!auth.user) return c.json(auth.body, auth.status);
 
   const body = await c.req.json().catch(() => null);
   const parsed = randomExamRequestSchema.safeParse(body);
@@ -94,8 +94,9 @@ examsRoute.post("/random", async (c) => {
 });
 
 examsRoute.post("/submit", async (c) => {
-  const user = await getSessionUser(c.req.raw.headers);
-  if (!user) return c.json({ error: "Unauthorized" }, 401);
+  const auth = await requireVerifiedUser(c.req.raw.headers);
+  if (!auth.user) return c.json(auth.body, auth.status);
+  const user = auth.user;
 
   const body = await c.req.json().catch(() => null);
   const parsed = submitExamSchema.safeParse(body);
@@ -210,8 +211,9 @@ examsRoute.post("/submit", async (c) => {
 });
 
 examsRoute.get("/results", async (c) => {
-  const user = await getSessionUser(c.req.raw.headers);
-  if (!user) return c.json({ error: "Unauthorized" }, 401);
+  const auth = await requireVerifiedUser(c.req.raw.headers);
+  if (!auth.user) return c.json(auth.body, auth.status);
+  const user = auth.user;
 
   const attempts = await db
     .select()
@@ -224,8 +226,9 @@ examsRoute.get("/results", async (c) => {
 });
 
 examsRoute.get("/results/latest", async (c) => {
-  const user = await getSessionUser(c.req.raw.headers);
-  if (!user) return c.json({ error: "Unauthorized" }, 401);
+  const auth = await requireVerifiedUser(c.req.raw.headers);
+  if (!auth.user) return c.json(auth.body, auth.status);
+  const user = auth.user;
 
   const [latest] = await db
     .select()
@@ -239,8 +242,9 @@ examsRoute.get("/results/latest", async (c) => {
 });
 
 examsRoute.get("/results/:id", async (c) => {
-  const user = await getSessionUser(c.req.raw.headers);
-  if (!user) return c.json({ error: "Unauthorized" }, 401);
+  const auth = await requireVerifiedUser(c.req.raw.headers);
+  if (!auth.user) return c.json(auth.body, auth.status);
+  const user = auth.user;
 
   const id = c.req.param("id");
   const [attempt] = await db

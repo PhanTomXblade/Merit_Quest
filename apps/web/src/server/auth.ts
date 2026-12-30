@@ -63,7 +63,53 @@ export const auth = {
   handler: (request: Request) => createAuth().handler(request),
 };
 
+export const EMAIL_NOT_VERIFIED_ERROR = {
+  error: "Please verify your email address to access this feature.",
+  code: "EMAIL_NOT_VERIFIED",
+} as const;
+
 export async function getSessionUser(headers: Headers) {
   const res = await createAuth().api.getSession({ headers });
   return res?.user ?? null;
+}
+
+export async function requireVerifiedUser(headers: Headers) {
+  const sessionUser = await getSessionUser(headers);
+  if (!sessionUser) {
+    return {
+      user: null,
+      status: 401 as const,
+      body: { error: "Unauthorized" },
+    };
+  }
+  if (!sessionUser.emailVerified) {
+    return {
+      user: null,
+      status: 403 as const,
+      body: EMAIL_NOT_VERIFIED_ERROR,
+    };
+  }
+  return {
+    user: sessionUser,
+    status: 200 as const,
+    body: null,
+  };
+}
+
+export async function rejectIfUnverifiedUser(headers: Headers) {
+  const sessionUser = await getSessionUser(headers);
+  if (sessionUser && !sessionUser.emailVerified) {
+    return {
+      blocked: true as const,
+      user: null,
+      status: 403 as const,
+      body: EMAIL_NOT_VERIFIED_ERROR,
+    };
+  }
+  return {
+    blocked: false as const,
+    user: sessionUser,
+    status: 200 as const,
+    body: null,
+  };
 }

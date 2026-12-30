@@ -1,10 +1,14 @@
 import { asc, db, eq, studyChapters, studySets, studyTopics } from "@meritquest/db";
 import { Hono } from "hono";
+import { rejectIfUnverifiedUser } from "../auth";
 import { cacheGet, cacheSet } from "../redis";
 
 export const studyRoute = new Hono();
 
 studyRoute.get("/", async (c) => {
+  const auth = await rejectIfUnverifiedUser(c.req.raw.headers);
+  if (auth.blocked) return c.json(auth.body, auth.status);
+
   const cacheKey = "study:sets:v1";
   const cached = await cacheGet<unknown[]>(cacheKey);
   if (cached) {
@@ -42,6 +46,9 @@ studyRoute.get("/", async (c) => {
 });
 
 studyRoute.get("/:slug", async (c) => {
+  const auth = await rejectIfUnverifiedUser(c.req.raw.headers);
+  if (auth.blocked) return c.json(auth.body, auth.status);
+
   const slug = c.req.param("slug");
   const cacheKey = `study:set:${slug}:v1`;
   const cached = await cacheGet<Record<string, unknown>>(cacheKey);

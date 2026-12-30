@@ -1,3 +1,4 @@
+import { EmailVerificationGate } from "@/components/email-verification-gate";
 import { Footer } from "@/components/footer";
 import { Navbar } from "@/components/navbar";
 import { Providers } from "@/components/providers";
@@ -48,7 +49,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <Navbar />
           <VerificationBanner />
           <main className="page-enter mx-auto min-h-[75vh] max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
-            {children}
+            <EmailVerificationGate>{children}</EmailVerificationGate>
           </main>
           <Footer />
         </Providers>

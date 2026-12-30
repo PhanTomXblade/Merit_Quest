@@ -40,6 +40,14 @@ export default function LoginPage() {
       return;
     }
 
+    const signedInUser = (res.data as { user?: { emailVerified?: boolean } } | null)?.user;
+    if (signedInUser?.emailVerified === false) {
+      toast.info("Please verify your email address to continue.");
+      router.push("/verify-email");
+      router.refresh();
+      return;
+    }
+
     toast.success("Welcome back to MeritQuest!");
     router.push("/dashboard");
     router.refresh();

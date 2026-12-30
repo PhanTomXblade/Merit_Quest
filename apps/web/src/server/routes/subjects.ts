@@ -1,5 +1,6 @@
 import { asc, chapters, count, db, eq, questions, subjects } from "@meritquest/db";
 import { Hono } from "hono";
+import { rejectIfUnverifiedUser, requireVerifiedUser } from "../auth";
 import { cacheGet, cacheSet } from "../redis";
 
 export const subjectsRoute = new Hono();
@@ -42,6 +43,9 @@ subjectsRoute.get("/", async (c) => {
 });
 
 subjectsRoute.get("/:slug", async (c) => {
+  const auth = await rejectIfUnverifiedUser(c.req.raw.headers);
+  if (auth.blocked) return c.json(auth.body, auth.status);
+
   const slug = c.req.param("slug");
   const cacheKey = `subjects:detail:${slug}:v1`;
   const cached = await cacheGet<Record<string, unknown>>(cacheKey);
@@ -92,6 +96,9 @@ function safeDecode(value: string): string {
 }
 
 subjectsRoute.get("/:slug/chapters/:chapterSlug", async (c) => {
+  const auth = await requireVerifiedUser(c.req.raw.headers);
+  if (!auth.user) return c.json(auth.body, auth.status);
+
   const slug = c.req.param("slug");
   const chapterSlug = c.req.param("chapterSlug");
   const decodedInput = safeDecode(chapterSlug);

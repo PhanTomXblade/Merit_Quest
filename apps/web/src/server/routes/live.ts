@@ -1,9 +1,13 @@
 import { asc, chapters, count, db, eq, questions, subjects } from "@meritquest/db";
 import { Hono } from "hono";
+import { rejectIfUnverifiedUser } from "../auth";
 
 export const liveRoute = new Hono();
 
 liveRoute.get("/", async (c) => {
+  const auth = await rejectIfUnverifiedUser(c.req.raw.headers);
+  if (auth.blocked) return c.json(auth.body, auth.status);
+
   const allChapters = await db
     .select({
       chapterId: chapters.id,
